@@ -29,11 +29,28 @@ class FeatureFlags {
   /// Ubah ke `true` setelah `fetchBalances` memakai endpoint sungguhan.
   static const leaveBalance = false;
 
-  /// Tombol "Submit Request" dan "Save as Draft" di Leave Request. Sudah
-  /// `true` karena pengajuan terhubung ke API
-  /// (`POST /api/portal/apps/hris/leave/request`, status draft/release),
-  /// begitu juga edit dan rilis draft.
+  /// Saklar utama tombol "Submit Request" dan "Save as Draft" di Leave
+  /// Request. Aktif bersama saklar per jenis di bawah: sebuah jenis hanya
+  /// bisa dikirim bila `leaveSubmit` DAN saklar jenisnya `true`.
   static const leaveSubmit = true;
+
+  /// Saklar per jenis pengajuan. Ubah ke `true` setelah backend mengonfirmasi
+  /// API jenis itu (endpoint, body, dan nilai `leave_type`) dan sudah dites.
+  /// Selama `false`, tombol Submit/Draft jenis itu nonaktif dengan keterangan
+  /// "coming soon", supaya user tidak melihat "berhasil" padahal tidak ada
+  /// yang terkirim.
+  ///
+  /// Annual Leave: terhubung (`POST/PATCH/release` di `leave/request`).
+  static const leaveSubmitAnnual = true;
+
+  /// Off in Lieu: nilai `leave_type` belum dikonfirmasi backend.
+  static const leaveSubmitOil = false;
+
+  /// Permission: endpoint dan nilai `leave_type` belum dikonfirmasi backend.
+  static const leaveSubmitPermission = false;
+
+  /// Medical Check: endpoint dan nilai `leave_type` belum dikonfirmasi.
+  static const leaveSubmitMedicalCheck = false;
 
   /// PRATINJAU SAJA: tampilkan tab "My Assignments" (Indent Vehicle) di akun
   /// apa pun dengan data contoh, tanpa memeriksa role `driver` dan tanpa

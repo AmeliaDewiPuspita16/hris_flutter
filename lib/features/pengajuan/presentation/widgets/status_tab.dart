@@ -117,6 +117,17 @@ class _StatusTabState extends State<StatusTab> {
     }
 
     final draft = entry.draft;
+
+    // API per jenis belum tentu siap (lihat LeaveTypeX.isSubmitEnabled).
+    if (draft != null && !draft.leaveType.isSubmitEnabled) {
+      messenger.showSnackBar(
+        SnackBar(
+          content: Text('Submitting ${draft.leaveType.label} requests is coming soon.'),
+        ),
+      );
+      return;
+    }
+
     if (draft == null || (draft.startDate == null && draft.date == null)) {
       messenger.showSnackBar(
         const SnackBar(

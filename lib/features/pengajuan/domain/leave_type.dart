@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import '../../../core/config/feature_flags.dart';
 import '../../../core/theme/app_colors.dart';
 
 import '../../shared/domain/role.dart';
@@ -77,6 +78,30 @@ extension LeaveTypeX on LeaveType {
 
       case LeaveType.lembur:
         return null;
+    }
+  }
+
+  /// Apakah Submit / Save as Draft untuk jenis ini sudah boleh dipakai
+  /// (API-nya sudah dikonfirmasi backend). Diatur per jenis lewat
+  /// `FeatureFlags.leaveSubmit*`, jadi jenis yang belum siap tidak mengirim
+  /// data palsu ke user. Dipakai bersama `FeatureFlags.leaveSubmit`.
+  bool get isSubmitEnabled {
+    switch (this) {
+      case LeaveType.cutiTahunan:
+        return FeatureFlags.leaveSubmitAnnual;
+
+      case LeaveType.izin:
+        return FeatureFlags.leaveSubmitPermission;
+
+      case LeaveType.lembur:
+        // Tidak diajukan dari layar ini (lihat optionsFor).
+        return false;
+
+      case LeaveType.cutiPengganti:
+        return FeatureFlags.leaveSubmitOil;
+
+      case LeaveType.cekKesehatan:
+        return FeatureFlags.leaveSubmitMedicalCheck;
     }
   }
 
@@ -177,10 +202,10 @@ extension LeaveTypeX on LeaveType {
     return [
       LeaveType.cutiTahunan,
       LeaveType.izin,
-      if (showPersonalLembur(role))
-        LeaveType.lembur
-      else
-        LeaveType.cutiPengganti,
+      // Overtime TIDAK ada di sini: punya menu dan layar sendiri
+      // (overtime_request). Enum `lembur` tetap ada karena dipakai bersama
+      // oleh Leave Approvals.
+      if (!showPersonalLembur(role)) LeaveType.cutiPengganti,
       LeaveType.cekKesehatan,
     ];
   }

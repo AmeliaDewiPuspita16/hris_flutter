@@ -109,7 +109,7 @@ class _AjukanTabState extends State<AjukanTab> {
   }
 
   bool get _needsTimeRange =>
-      _leaveType == LeaveType.lembur || _durationType != DurationType.full;
+      _durationType != DurationType.full;
 
   /// Ganti durasi (Full/Half Day). Half Day hanya satu tanggal, jadi
   /// tanggal akhir disamakan dengan tanggal mulai.
@@ -141,11 +141,16 @@ class _AjukanTabState extends State<AjukanTab> {
     return null;
   }
 
+  /// Submit & draft aktif hanya bila fiturnya menyala DAN API jenis yang
+  /// dipilih sudah siap.
+  bool get _submitEnabled => FeatureFlags.leaveSubmit && _leaveType.isSubmitEnabled;
+
   /// [asDraft] true = simpan sebagai draft (belum dirilis, masih bisa diedit
   /// dari tab Status); false = submit/release.
   Future<void> _handleSubmit({required bool asDraft}) async {
-    // Pengaman: API pengajuan belum ada (FeatureFlags.leaveSubmit).
-    if (!FeatureFlags.leaveSubmit) return;
+    // Pengaman: API pengajuan belum ada (FeatureFlags.leaveSubmit, dan per
+    // jenis lewat LeaveTypeX.isSubmitEnabled).
+    if (!_submitEnabled) return;
 
     if (!asDraft) {
       final error = _validateForSubmit();
@@ -288,16 +293,24 @@ class _AjukanTabState extends State<AjukanTab> {
           AppButton(
             label: 'Submit Request',
             variant: AppButtonVariant.green,
-            enabled: FeatureFlags.leaveSubmit,
+            enabled: _submitEnabled,
             isLoading: _submitting,
             onPressed: () => _handleSubmit(asDraft: false),
           ),
           const SizedBox(height: 10),
           _SaveDraftButton(
             label: widget.editingEntry == null ? 'Save as Draft' : 'Update Draft',
-            enabled: FeatureFlags.leaveSubmit && !_submitting,
+            enabled: _submitEnabled && !_submitting,
             onTap: () => _handleSubmit(asDraft: true),
           ),
+          if (!_leaveType.isSubmitEnabled) ...[
+            const SizedBox(height: 10),
+            Text(
+              'Submitting ${_leaveType.label} requests is coming soon.',
+              textAlign: TextAlign.center,
+              style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+            ),
+          ],
         ],
       ),
     );
@@ -443,22 +456,9 @@ class _AjukanTabState extends State<AjukanTab> {
         ];
 
       case LeaveType.lembur:
-        return [
-          AppDateField(
-            label: 'Overtime Date',
-            value: _date,
-            required: true,
-            onChanged: (date) => setState(() => _date = date),
-          ),
-          const SizedBox(height: 16),
-          _timeRangeRow(startLabel: 'Start Time', endLabel: 'End Time'),
-          const SizedBox(height: 16),
-          ReasonField(
-            controller: _reasonCtrl,
-            label: 'Work Description',
-            hint: 'Example: Completing Q2 report...',
-          ),
-        ];
+        // Overtime punya layar sendiri (overtime_request), tidak diajukan dari
+        // sini; jenis ini tidak ada di dropdown (lihat LeaveTypeX.optionsFor).
+        return const [];
 
       case LeaveType.cekKesehatan:
         return [
