@@ -18,12 +18,18 @@ import '../../domain/overtime_submission.dart';
 /// waktu istirahat tidak ikut dihitung. Jam selesai yang lebih awal dari jam
 /// mulai berarti lembur melewati tengah malam.
 ///
+/// Ada dua aksi: "Submit Request" (langsung diajukan) dan "Save as Draft"
+/// (disimpan dulu, belum diajukan). Keduanya memakai validasi yang sama.
+///
 /// Pengiriman dilakukan layar induk lewat [onSubmit]; bila gagal, pesannya
 /// tampil di sini dan isian form tetap ada.
 class OvertimeSubmitTab extends StatefulWidget {
   const OvertimeSubmitTab({super.key, required this.onSubmit});
 
-  final Future<void> Function(OvertimeSubmission submission) onSubmit;
+  final Future<void> Function(
+    OvertimeSubmission submission,
+    OvertimeSaveMode mode,
+  ) onSubmit;
 
   @override
   State<OvertimeSubmitTab> createState() => _OvertimeSubmitTabState();
@@ -37,7 +43,10 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
   TimeOfDay? _start;
   TimeOfDay? _end;
   String? _error;
-  bool _submitting = false;
+
+  /// Aksi yang sedang berjalan; null bila tidak ada. Selama terisi, kedua
+  /// tombol tidak menerima ketukan baru.
+  OvertimeSaveMode? _saving;
 
   @override
   void dispose() {
@@ -64,7 +73,9 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
     return end.hour * 60 + end.minute < start.hour * 60 + start.minute;
   }
 
-  Future<void> _submit() async {
+  Future<void> _save(OvertimeSaveMode mode) async {
+    if (_saving != null) return;
+
     final date = _date;
     final start = _start;
     final end = _end;
@@ -99,7 +110,7 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
 
     setState(() {
       _error = null;
-      _submitting = true;
+      _saving = mode;
     });
 
     try {
@@ -111,16 +122,19 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
           durationHours: hours,
           reason: reason,
         ),
+        mode,
       );
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e, stack) {
-      AppLogger.error('Pengajuan lembur gagal dikirim', e, stack);
+      AppLogger.error('Pengajuan lembur gagal dikirim (${mode.name})', e, stack);
       if (mounted) {
-        setState(() => _error = 'Failed to submit overtime. Please try again.');
+        setState(() => _error = mode == OvertimeSaveMode.draft
+            ? 'Failed to save draft. Please try again.'
+            : 'Failed to submit overtime. Please try again.');
       }
     } finally {
-      if (mounted) setState(() => _submitting = false);
+      if (mounted) setState(() => _saving = null);
     }
   }
 
@@ -236,8 +250,32 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
           AppButton(
             label: 'Submit Request',
             variant: AppButtonVariant.green,
-            isLoading: _submitting,
-            onPressed: _submit,
+            isLoading: _saving == OvertimeSaveMode.release,
+            onPressed: () => _save(OvertimeSaveMode.release),
+          ),
+          const SizedBox(height: 10),
+          OutlinedButton(
+            onPressed: _saving == null
+                ? () => _save(OvertimeSaveMode.draft)
+                : null,
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+              foregroundColor: AppColors.primaryText,
+              side: BorderSide(color: AppColors.border),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(14),
+              ),
+            ),
+            child: _saving == OvertimeSaveMode.draft
+                ? const SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Text(
+                    'Save as Draft',
+                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                  ),
           ),
         ],
       ),

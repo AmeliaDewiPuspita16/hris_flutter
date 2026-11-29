@@ -33,14 +33,18 @@ class OvertimeRepository {
         .toList();
   }
 
-  /// Mengajukan lembur baru.
+  /// Mengajukan lembur baru, atau menyimpannya sebagai draft bila [mode]
+  /// adalah [OvertimeSaveMode.draft] (server membalas 201 untuk keduanya).
   ///
   /// Melempar [ApiException] bila gagal; pesannya siap ditampilkan, termasuk
   /// penolakan server seperti pengajuan ganda.
-  Future<OvertimeRequestEntry> submitRequest(OvertimeSubmission request) async {
+  Future<OvertimeRequestEntry> submitRequest(
+    OvertimeSubmission request, {
+    OvertimeSaveMode mode = OvertimeSaveMode.release,
+  }) async {
     final data = await _apiClient.post(
       ApiConfig.overtimeRequest,
-      body: request.toJson(),
+      body: request.toJson(mode: mode),
     );
 
     return OvertimeRequestEntry.fromJson(data);

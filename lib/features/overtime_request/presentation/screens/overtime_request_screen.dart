@@ -64,8 +64,11 @@ class _OvertimeRequestScreenState extends State<OvertimeRequestScreen> {
 
   /// Kegagalan sengaja dibiarkan naik ke [OvertimeSubmitTab] supaya pesannya
   /// tampil di form dan isian user tidak hilang.
-  Future<void> _handleSubmit(OvertimeSubmission submission) async {
-    await _repository.submitRequest(submission);
+  Future<void> _handleSubmit(
+    OvertimeSubmission submission,
+    OvertimeSaveMode mode,
+  ) async {
+    await _repository.submitRequest(submission, mode: mode);
 
     if (!mounted) return;
 
@@ -73,7 +76,13 @@ class _OvertimeRequestScreenState extends State<OvertimeRequestScreen> {
     setState(() => _tab = _OvertimeTab.status);
 
     ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Overtime request submitted')),
+      SnackBar(
+        content: Text(
+          mode == OvertimeSaveMode.draft
+              ? 'Overtime request saved as draft'
+              : 'Overtime request submitted',
+        ),
+      ),
     );
   }
 

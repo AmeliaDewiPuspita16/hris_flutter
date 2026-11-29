@@ -3,6 +3,9 @@ import 'package:intl/intl.dart';
 
 import 'overtime_format.dart';
 
+/// Cara menyimpan isi form: langsung diajukan, atau disimpan dulu sebagai draft.
+enum OvertimeSaveMode { release, draft }
+
 /// Isi form tab Submit, siap dikirim ke `POST .../hris/overtime/request`.
 class OvertimeSubmission {
   const OvertimeSubmission({
@@ -19,11 +22,18 @@ class OvertimeSubmission {
   final double durationHours;
   final String reason;
 
-  Map<String, dynamic> toJson() => {
+  /// Tanpa `status`, server langsung merilis pengajuan. Itu sengaja
+  /// dipertahankan untuk [OvertimeSaveMode.release] supaya perilaku lama
+  /// tidak berubah; hanya draft yang mengirim `status`.
+  Map<String, dynamic> toJson({
+    OvertimeSaveMode mode = OvertimeSaveMode.release,
+  }) =>
+      {
         'date': DateFormat('yyyy-MM-dd').format(date),
         'start_time': formatTimeOfDay(start),
         'end_time': formatTimeOfDay(end),
         'duration_hours': durationHours,
         'reason': reason,
+        if (mode == OvertimeSaveMode.draft) 'status': 'draft',
       };
 }
