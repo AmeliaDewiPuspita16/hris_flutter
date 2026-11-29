@@ -291,14 +291,32 @@ class ApiConfig {
       '$leaveApprovals/${Uri.encodeComponent(id)}/decision';
 
   /// Realisasi lembur per bulan (`?month=YYYY-MM`): total jam + menit lembur
-  /// per tanggal, dihitung dari check-in/out absensi. Dipakai Log Absensi
-  /// dan, nanti, tab Summary di Overtime Request.
+  /// per tanggal. Dihitung dari pengajuan lembur yang sudah disetujui (status
+  /// CO), BUKAN dari absensi: `checkin`/`checkout` berisi jam mulai/selesai
+  /// pengajuan, dan menitnya `duration_hours` x 60. Dipakai Log Absensi dan
+  /// tab Summary di Overtime Request.
   static const String overtime = '/api/portal/apps/hris/overtime';
 
   /// Pengajuan lembur milik user yang login. GET: riwayat (`data` berupa list,
-  /// diambil lewat [ApiClient.getList]). POST: ajukan lembur baru.
+  /// diambil lewat [ApiClient.getList]). POST: ajukan lembur baru; body
+  /// `date`, `start_time`, `end_time`, `duration_hours`, `reason`, dan
+  /// `status` = `draft` | `release` (boleh tidak dikirim: langsung dirilis).
+  /// Membalas 201 `{message, data}` dengan `data` berbentuk sama seperti satu
+  /// item riwayat (termasuk `can_edit`, true selama masih draft).
   static const String overtimeRequest =
       '/api/portal/apps/hris/overtime/request';
+
+  /// Satu pengajuan lembur. `PATCH` mengedit draft (body: hanya field yang
+  /// berubah: `date`, `start_time`, `end_time`, `duration_hours`, `reason`).
+  /// 409 bila bukan draft atau jadwalnya bentrok, 404 bila milik karyawan lain.
+  static String overtimeRequestDetail(String id) =>
+      '$overtimeRequest/${Uri.encodeComponent(id)}';
+
+  /// `POST` tanpa body: merilis draft untuk persetujuan. Sudah dirilis dibalas
+  /// 200 tanpa menulis apa pun, sudah disetujui 409, status tidak berubah di
+  /// HRIS 424.
+  static String overtimeRequestRelease(String id) =>
+      '${overtimeRequestDetail(id)}/release';
 
   /// Prakiraan cuaca Teluk Lobam per 3 jam (sumber BMKG, di-cache server).
   /// `data`: location, slots[], updated_at; `meta`: source, source_url, stale.

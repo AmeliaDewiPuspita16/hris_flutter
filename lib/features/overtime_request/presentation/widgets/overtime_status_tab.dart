@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 
+import '../../../../core/logging/app_logger.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_shimmer.dart';
@@ -12,28 +14,41 @@ import '../bloc/requests/overtime_requests_bloc.dart';
 import '../bloc/requests/overtime_requests_event.dart';
 import '../bloc/requests/overtime_requests_state.dart';
 
+/// Filter "Rejected" dihapus: HRIS tidak punya penolakan (hanya CO, OEZ_RELEASE,
+/// dan VO), jadi filternya tidak akan pernah terisi. Draft dikenali lewat
+/// [OvertimeRequestEntry.canEdit].
 enum _Filter {
   all('All'),
+  draft('Draft'),
   pending('Pending'),
-  approved('Approved'),
-  rejected('Rejected');
+  approved('Approved');
 
   const _Filter(this.label);
 
   final String label;
 
-  bool matches(AppStatus status) => switch (this) {
+  bool matches(OvertimeRequestEntry entry) => switch (this) {
         _Filter.all => true,
-        _Filter.pending => status == AppStatus.pending,
-        _Filter.approved => status == AppStatus.present,
-        _Filter.rejected => status == AppStatus.rejected,
+        _Filter.draft => entry.canEdit,
+        _Filter.pending => !entry.canEdit && entry.status == AppStatus.pending,
+        _Filter.approved => entry.status == AppStatus.present,
       };
 }
 
 /// Tab "Status" — riwayat pengajuan lembur dengan filter status. Datanya
-/// dimuat [OvertimeRequestsBloc].
+/// dimuat [OvertimeRequestsBloc]. Draft punya aksi Edit dan Submit; keduanya
+/// dijalankan layar induk lewat [onEdit] dan [onRelease].
 class OvertimeStatusTab extends StatefulWidget {
-  const OvertimeStatusTab({super.key});
+  const OvertimeStatusTab({
+    super.key,
+    required this.onEdit,
+    required this.onRelease,
+  });
+
+  final void Function(OvertimeRequestEntry entry) onEdit;
+
+  /// Kegagalan dibiarkan naik; kartu yang menampilkan pesannya.
+  final Future<void> Function(OvertimeRequestEntry entry) onRelease;
 
   @override
   State<OvertimeStatusTab> createState() => _OvertimeStatusTabState();
@@ -63,7 +78,7 @@ class _OvertimeStatusTabState extends State<OvertimeStatusTab> {
   Widget _buildList(List<OvertimeRequestEntry> requests) {
     final items = [
       for (final entry in requests)
-        if (_filter.matches(entry.status)) entry,
+        if (_filter.matches(entry)) entry,
     ];
 
     return Column(
@@ -118,7 +133,11 @@ class _OvertimeStatusTabState extends State<OvertimeStatusTab> {
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
                   itemCount: items.length,
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
-                  itemBuilder: (_, index) => _RequestCard(entry: items[index]),
+                  itemBuilder: (_, index) => _RequestCard(
+                    entry: items[index],
+                    onEdit: () => widget.onEdit(items[index]),
+                    onRelease: () => widget.onRelease(items[index]),
+                  ),
                 ),
         ),
       ],
@@ -126,25 +145,91 @@ class _OvertimeStatusTabState extends State<OvertimeStatusTab> {
   }
 }
 
-class _RequestCard extends StatelessWidget {
-  const _RequestCard({required this.entry});
+class _RequestCard extends StatefulWidget {
+  const _RequestCard({
+    required this.entry,
+    required this.onEdit,
+    required this.onRelease,
+  });
 
   final OvertimeRequestEntry entry;
+  final VoidCallback onEdit;
+  final Future<void> Function() onRelease;
+
+  @override
+  State<_RequestCard> createState() => _RequestCardState();
+}
+
+class _RequestCardState extends State<_RequestCard> {
+  bool _releasing = false;
+
+  OvertimeRequestEntry get _entry => widget.entry;
 
   String get _dateText {
-    final date = entry.date;
+    final date = _entry.date;
     return date == null ? '-' : DateFormat('EEE, d MMM yyyy', 'en_US').format(date);
   }
 
   String get _detailText {
-    final hours = entry.durationHours;
+    final hours = _entry.durationHours;
     return hours == null
-        ? entry.timeRange
-        : '${entry.timeRange} · ${formatOvertimeDuration((hours * 60).round())}';
+        ? _entry.timeRange
+        : '${_entry.timeRange} · ${formatOvertimeDuration((hours * 60).round())}';
+  }
+
+  Future<void> _release() async {
+    if (_releasing) return;
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Submit overtime request?'),
+        content: const Text(
+          'The request will be sent for approval and can no longer be edited.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Submit'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    setState(() => _releasing = true);
+
+    try {
+      await widget.onRelease();
+    } on ApiException catch (e) {
+      _showError(e.message);
+    } catch (e, stack) {
+      AppLogger.error('Draft lembur gagal diajukan', e, stack);
+      _showError('Failed to submit overtime. Please try again.');
+    } finally {
+      if (mounted) setState(() => _releasing = false);
+    }
+  }
+
+  void _showError(String message) {
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(message)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final actionStyle = TextButton.styleFrom(
+      foregroundColor: AppColors.primaryText,
+      textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+    );
+
     return AppCard(
       padding: const EdgeInsets.all(14),
       child: Column(
@@ -162,7 +247,7 @@ class _RequestCard extends StatelessWidget {
                   ),
                 ),
               ),
-              StatusBadge(status: entry.status, label: entry.statusLabel),
+              StatusBadge(status: _entry.status, label: _entry.statusLabel),
             ],
           ),
           const SizedBox(height: 4),
@@ -172,9 +257,38 @@ class _RequestCard extends StatelessWidget {
           ),
           const SizedBox(height: 8),
           Text(
-            entry.reason,
+            _entry.reason,
             style: TextStyle(fontSize: 12, color: AppColors.textMid, height: 1.4),
           ),
+          if (_entry.canEdit) ...[
+            const SizedBox(height: 10),
+            Divider(height: 1, color: AppColors.border),
+            const SizedBox(height: 6),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: _releasing ? null : widget.onEdit,
+                  style: actionStyle,
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Edit'),
+                ),
+                const SizedBox(width: 4),
+                TextButton.icon(
+                  onPressed: _releasing ? null : _release,
+                  style: actionStyle,
+                  icon: _releasing
+                      ? const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.send_outlined, size: 16),
+                  label: const Text('Submit'),
+                ),
+              ],
+            ),
+          ],
         ],
       ),
     );

@@ -9,6 +9,7 @@ import '../../../../core/widgets/app_date_field.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/app_time_field.dart';
 import '../../domain/overtime_format.dart';
+import '../../domain/overtime_request_entry.dart';
 import '../../domain/overtime_submission.dart';
 
 /// Tab "Submit" — form pengajuan lembur: tanggal, jam mulai/selesai, jam
@@ -21,10 +22,18 @@ import '../../domain/overtime_submission.dart';
 /// Ada dua aksi: "Submit Request" (langsung diajukan) dan "Save as Draft"
 /// (disimpan dulu, belum diajukan). Keduanya memakai validasi yang sama.
 ///
+/// Bila [editing] diisi, form dipakai untuk mengedit draft: isian terisi dari
+/// draft itu, "Submit Request" memakai [OvertimeSaveMode.release] (simpan lalu
+/// rilis), dan "Update Draft" memakai [OvertimeSaveMode.draft]. Label ini sama
+/// dengan form edit draft di Leave Request.
+///
 /// Pengiriman dilakukan layar induk lewat [onSubmit]; bila gagal, pesannya
 /// tampil di sini dan isian form tetap ada.
 class OvertimeSubmitTab extends StatefulWidget {
-  const OvertimeSubmitTab({super.key, required this.onSubmit});
+  const OvertimeSubmitTab({super.key, required this.onSubmit, this.editing});
+
+  /// Draft yang sedang diedit; null untuk pengajuan baru.
+  final OvertimeRequestEntry? editing;
 
   final Future<void> Function(
     OvertimeSubmission submission,
@@ -47,6 +56,28 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
   /// Aksi yang sedang berjalan; null bila tidak ada. Selama terisi, kedua
   /// tombol tidak menerima ketukan baru.
   OvertimeSaveMode? _saving;
+
+  @override
+  void initState() {
+    super.initState();
+
+    final entry = widget.editing;
+    if (entry == null) return;
+
+    _date = entry.date;
+    _start = entry.start;
+    _end = entry.end;
+    _reasonCtrl.text = entry.reason;
+
+    final hours = entry.durationHours;
+    if (hours != null) _hoursCtrl.text = _hoursText(hours);
+  }
+
+  /// 4.0 → "4", 7.5 → "7.5".
+  static String _hoursText(double hours) =>
+      hours == hours.roundToDouble() ? hours.toStringAsFixed(0) : hours.toString();
+
+  bool get _isEditing => widget.editing != null;
 
   @override
   void dispose() {
@@ -254,30 +285,67 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
             onPressed: () => _save(OvertimeSaveMode.release),
           ),
           const SizedBox(height: 10),
-          OutlinedButton(
-            onPressed: _saving == null
-                ? () => _save(OvertimeSaveMode.draft)
-                : null,
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size.fromHeight(50),
-              foregroundColor: AppColors.primaryText,
-              side: BorderSide(color: AppColors.border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(14),
-              ),
-            ),
-            child: _saving == OvertimeSaveMode.draft
-                ? const SizedBox(
-                    width: 20,
-                    height: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Text(
-                    'Save as Draft',
-                    style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                  ),
+          _SaveDraftButton(
+            label: _isEditing ? 'Update Draft' : 'Save as Draft',
+            isLoading: _saving == OvertimeSaveMode.draft,
+            enabled: _saving == null,
+            onTap: () => _save(OvertimeSaveMode.draft),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Tombol sekunder "Save as Draft" (outline), di bawah tombol Submit. Tampilan
+/// sama dengan tombol serupa di form Leave Request; spinner tampil saat
+/// draftnya sedang disimpan.
+class _SaveDraftButton extends StatelessWidget {
+  const _SaveDraftButton({
+    required this.label,
+    required this.enabled,
+    required this.isLoading,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool enabled;
+  final bool isLoading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Opacity(
+      opacity: enabled || isLoading ? 1 : 0.5,
+      child: InkWell(
+        onTap: enabled ? onTap : null,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.primaryText, width: 1.5),
+          ),
+          child: isLoading
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: AppColors.primaryText,
+                  ),
+                )
+              : Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.primaryText,
+                  ),
+                ),
+        ),
       ),
     );
   }

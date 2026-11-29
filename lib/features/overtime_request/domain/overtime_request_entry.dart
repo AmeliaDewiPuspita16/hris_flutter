@@ -16,6 +16,7 @@ class OvertimeRequestEntry {
     required this.reason,
     required this.status,
     required this.statusLabel,
+    required this.canEdit,
   });
 
   /// Memetakan satu item `data` dari `GET .../hris/overtime/request`.
@@ -30,6 +31,7 @@ class OvertimeRequestEntry {
       reason: json['reason'] as String? ?? '',
       status: _statusFor(json['status_code']),
       statusLabel: json['status_label'] as String? ?? 'Unknown',
+      canEdit: json['can_edit'] == true,
     );
   }
 
@@ -48,6 +50,10 @@ class OvertimeRequestEntry {
   /// Teks badge (bahasa Inggris), mis. "Pending", "Approved".
   final String statusLabel;
 
+  /// True selama pengajuan masih draft: boleh diedit dan dirilis. Dipakai untuk
+  /// mengenali draft karena kode statusnya belum diketahui.
+  final bool canEdit;
+
   String get timeRange {
     final from = start;
     final to = end;
@@ -58,7 +64,8 @@ class OvertimeRequestEntry {
   }
 
   /// CO = sudah disetujui, OEZ_RELEASE = menunggu. Kode penolakan belum pernah
-  /// teramati di HRIS, jadi kode lain tampil netral, bukan ditebak "Rejected".
+  /// teramati di HRIS, jadi kode lain (termasuk VO dan draft) tampil netral,
+  /// bukan ditebak "Rejected".
   static AppStatus _statusFor(Object? code) => switch (code) {
         'CO' => AppStatus.present,
         'OEZ_RELEASE' => AppStatus.pending,

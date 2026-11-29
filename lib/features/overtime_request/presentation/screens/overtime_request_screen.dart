@@ -5,6 +5,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/header_title_row.dart';
 import '../../data/overtime_repository.dart';
+import '../../domain/overtime_request_entry.dart';
 import '../../domain/overtime_submission.dart';
 import '../bloc/requests/overtime_requests_bloc.dart';
 import '../bloc/requests/overtime_requests_event.dart';
@@ -13,6 +14,7 @@ import '../bloc/summary/overtime_summary_event.dart';
 import '../widgets/overtime_status_tab.dart';
 import '../widgets/overtime_submit_tab.dart';
 import '../widgets/overtime_summary_tab.dart';
+import 'overtime_edit_screen.dart';
 
 enum _OvertimeTab { summary, submit, status }
 
@@ -86,6 +88,72 @@ class _OvertimeRequestScreenState extends State<OvertimeRequestScreen> {
     );
   }
 
+  /// Membuka form edit untuk draft.
+  void _openEdit(OvertimeRequestEntry entry) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => OvertimeEditScreen(
+          entry: entry,
+          onSubmit: (submission, mode) => _handleEdit(entry, submission, mode),
+        ),
+      ),
+    );
+  }
+
+  /// Menyimpan perubahan draft lewat PATCH (hanya field yang berubah); bila
+  /// [mode] adalah release, draft lalu dirilis. Kegagalan naik ke form edit
+  /// supaya pesannya tampil di sana.
+  Future<void> _handleEdit(
+    OvertimeRequestEntry original,
+    OvertimeSubmission edited,
+    OvertimeSaveMode mode,
+  ) async {
+    final changes = edited.changesFrom(original);
+    var changed = false;
+
+    try {
+      if (changes.isNotEmpty) {
+        await _repository.updateRequest(original.id, changes);
+        changed = true;
+      }
+      if (mode == OvertimeSaveMode.release) {
+        await _repository.releaseRequest(original.id);
+        changed = true;
+      }
+    } finally {
+      // Perubahan bisa sudah tersimpan walau rilis gagal, jadi daftar dimuat
+      // ulang agar tidak menampilkan data lama.
+      if (changed && mounted) _requestsBloc.add(const OvertimeRequestsLoaded());
+    }
+
+    if (!mounted) return;
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          mode == OvertimeSaveMode.release
+              ? 'Overtime request submitted'
+              : changes.isEmpty
+                  ? 'No changes to save'
+                  : 'Draft updated',
+        ),
+      ),
+    );
+  }
+
+  /// Merilis draft dari kartu di tab Status. Kegagalan naik ke kartu.
+  Future<void> _handleRelease(OvertimeRequestEntry entry) async {
+    await _repository.releaseRequest(entry.id);
+
+    if (!mounted) return;
+
+    _requestsBloc.add(const OvertimeRequestsLoaded());
+
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Overtime request submitted')),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return MultiBlocProvider(
@@ -124,7 +192,10 @@ class _OvertimeRequestScreenState extends State<OvertimeRequestScreen> {
                       _OvertimeTab.summary => const OvertimeSummaryTab(),
                       _OvertimeTab.submit =>
                         OvertimeSubmitTab(onSubmit: _handleSubmit),
-                      _OvertimeTab.status => const OvertimeStatusTab(),
+                      _OvertimeTab.status => OvertimeStatusTab(
+                          onEdit: _openEdit,
+                          onRelease: _handleRelease,
+                        ),
                     },
                   ),
                 ],

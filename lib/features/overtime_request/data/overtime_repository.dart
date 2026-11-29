@@ -49,4 +49,24 @@ class OvertimeRepository {
 
     return OvertimeRequestEntry.fromJson(data);
   }
+
+  /// Mengubah draft (`PATCH`). [changes] hanya berisi field yang berubah, lihat
+  /// [OvertimeSubmission.changesFrom].
+  ///
+  /// Server menolak dengan 409 bila record bukan draft atau jadwalnya bentrok,
+  /// dan 404 bila bukan milik user. Isi balasan tidak dibaca; pemanggil cukup
+  /// memuat ulang daftar.
+  Future<void> updateRequest(String id, Map<String, dynamic> changes) async {
+    await _apiClient.patch(ApiConfig.overtimeRequestDetail(id), body: changes);
+  }
+
+  /// Merilis draft untuk persetujuan (`POST .../release`, tanpa body). Sudah
+  /// dirilis dibalas 200 tanpa menulis apa pun; sudah disetujui ditolak 409;
+  /// 424 bila status di HRIS ternyata tidak berubah.
+  ///
+  /// Memakai `postAction`, bukan `post`: isi balasan tidak dibaca, dan `post`
+  /// menganggap gagal bila `data` bukan objek walau rilisnya sudah berhasil.
+  Future<void> releaseRequest(String id) async {
+    await _apiClient.postAction(ApiConfig.overtimeRequestRelease(id));
+  }
 }
