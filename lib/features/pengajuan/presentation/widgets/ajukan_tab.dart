@@ -5,7 +5,6 @@ import '../../../../core/config/feature_flags.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_date_field.dart';
 import '../../../../core/widgets/app_date_range_field.dart';
@@ -76,6 +75,10 @@ class _AjukanTabState extends State<AjukanTab> {
   String? _fileName;
 
   bool _submitting = false;
+
+  /// Aksi yang sedang berjalan: true = simpan draft, false = submit. Menentukan
+  /// tombol mana yang menampilkan spinner.
+  bool _runningAsDraft = false;
   bool _submitted = false;
   bool _savedAsDraft = false;
   bool _isUrgent = false;
@@ -89,7 +92,8 @@ class _AjukanTabState extends State<AjukanTab> {
     if (draft == null) return;
 
     final options = LeaveTypeX.optionsFor(widget.role);
-    _leaveType = options.contains(draft.leaveType) ? draft.leaveType : options.first;
+    _leaveType =
+        options.contains(draft.leaveType) ? draft.leaveType : options.first;
     _izinCategory = draft.izinCategory ?? _izinCategory;
     _durationType = draft.durationType;
     _startDate = draft.startDate;
@@ -108,8 +112,7 @@ class _AjukanTabState extends State<AjukanTab> {
     super.dispose();
   }
 
-  bool get _needsTimeRange =>
-      _durationType != DurationType.full;
+  bool get _needsTimeRange => _durationType != DurationType.full;
 
   /// Ganti durasi (Full/Half Day). Half Day hanya satu tanggal, jadi
   /// tanggal akhir disamakan dengan tanggal mulai.
@@ -133,17 +136,20 @@ class _AjukanTabState extends State<AjukanTab> {
     if (_durationType == DurationType.half) {
       final start = _startTime;
       final end = _endTime;
-      if (start == null || end == null) return 'Please select start and end time.';
+      if (start == null || end == null)
+        return 'Please select start and end time.';
       final startMinutes = start.hour * 60 + start.minute;
       final endMinutes = end.hour * 60 + end.minute;
-      if (endMinutes <= startMinutes) return 'End time must be after start time.';
+      if (endMinutes <= startMinutes)
+        return 'End time must be after start time.';
     }
     return null;
   }
 
   /// Submit & draft aktif hanya bila fiturnya menyala DAN API jenis yang
   /// dipilih sudah siap.
-  bool get _submitEnabled => FeatureFlags.leaveSubmit && _leaveType.isSubmitEnabled;
+  bool get _submitEnabled =>
+      FeatureFlags.leaveSubmit && _leaveType.isSubmitEnabled;
 
   /// [asDraft] true = simpan sebagai draft (belum dirilis, masih bisa diedit
   /// dari tab Status); false = submit/release.
@@ -151,6 +157,9 @@ class _AjukanTabState extends State<AjukanTab> {
     // Pengaman: API pengajuan belum ada (FeatureFlags.leaveSubmit, dan per
     // jenis lewat LeaveTypeX.isSubmitEnabled).
     if (!_submitEnabled) return;
+
+    // Ketukan kedua saat request berjalan tidak boleh mengirim ulang.
+    if (_submitting) return;
 
     if (!asDraft) {
       final error = _validateForSubmit();
@@ -162,6 +171,7 @@ class _AjukanTabState extends State<AjukanTab> {
 
     setState(() {
       _submitting = true;
+      _runningAsDraft = asDraft;
       _submitError = null;
     });
 
@@ -184,7 +194,8 @@ class _AjukanTabState extends State<AjukanTab> {
       final editing = widget.editingEntry;
       final entry = editing == null
           ? await repository.submitLeaveRequest(draft, asDraft: asDraft)
-          : await repository.updateLeaveRequest(editing, draft, asDraft: asDraft);
+          : await repository.updateLeaveRequest(editing, draft,
+              asDraft: asDraft);
 
       if (!mounted) return;
       final historyBloc = context.read<LeaveHistoryBloc>();
@@ -290,17 +301,20 @@ class _AjukanTabState extends State<AjukanTab> {
           const SizedBox(height: 18),
           // Nonaktif sampai API pengajuan ada (FeatureFlags.leaveSubmit).
           // Form di atas tetap bisa diisi; hanya tombol kirim yang mati.
-          AppButton(
+          _ActionButton(
             label: 'Submit Request',
-            variant: AppButtonVariant.green,
-            enabled: _submitEnabled,
-            isLoading: _submitting,
-            onPressed: () => _handleSubmit(asDraft: false),
+            filled: true,
+            enabled: _submitEnabled && !_submitting,
+            isLoading: _submitting && !_runningAsDraft,
+            onTap: () => _handleSubmit(asDraft: false),
           ),
           const SizedBox(height: 10),
-          _SaveDraftButton(
-            label: widget.editingEntry == null ? 'Save as Draft' : 'Update Draft',
+          _ActionButton(
+            label:
+                widget.editingEntry == null ? 'Save as Draft' : 'Update Draft',
+            filled: false,
             enabled: _submitEnabled && !_submitting,
+            isLoading: _submitting && _runningAsDraft,
             onTap: () => _handleSubmit(asDraft: true),
           ),
           if (!_leaveType.isSubmitEnabled) ...[
@@ -337,7 +351,9 @@ class _AjukanTabState extends State<AjukanTab> {
             const SizedBox(height: 16),
             Text(
               _savedAsDraft
-                  ? (widget.editingEntry == null ? 'Draft Saved!' : 'Draft Updated!')
+                  ? (widget.editingEntry == null
+                      ? 'Draft Saved!'
+                      : 'Draft Updated!')
                   : 'Request Submitted!',
               style: TextStyle(
                 fontSize: 20,
@@ -397,7 +413,8 @@ class _AjukanTabState extends State<AjukanTab> {
           //   style: TextStyle(fontSize: 11, color: AppColors.textMuted),
           // ),
           const SizedBox(height: 16),
-          ReasonField(controller: _reasonCtrl, hint: 'Example: Family vacation...'),
+          ReasonField(
+              controller: _reasonCtrl, hint: 'Example: Family vacation...'),
           const SizedBox(height: 16),
           _urgentToggle(),
           const SizedBox(height: 16),
@@ -421,7 +438,8 @@ class _AjukanTabState extends State<AjukanTab> {
             }),
           ),
           const SizedBox(height: 16),
-          ReasonField(controller: _reasonCtrl, hint: 'Example: Family vacation...'),
+          ReasonField(
+              controller: _reasonCtrl, hint: 'Example: Family vacation...'),
           const SizedBox(height: 16),
           _urgentToggle(),
         ];
@@ -432,7 +450,9 @@ class _AjukanTabState extends State<AjukanTab> {
             label: 'Permission Category',
             value: _izinCategory,
             required: true,
-            items: LeaveCategoryX.all.map((c) => (value: c, label: c.label)).toList(),
+            items: LeaveCategoryX.all
+                .map((c) => (value: c, label: c.label))
+                .toList(),
             onChanged: (value) => setState(() => _izinCategory = value),
           ),
           const SizedBox(height: 16),
@@ -452,7 +472,8 @@ class _AjukanTabState extends State<AjukanTab> {
             _timeRangeRow(startLabel: 'Start', endLabel: 'End'),
           ],
           const SizedBox(height: 16),
-          ReasonField(controller: _reasonCtrl, hint: 'Example: Medical needs...'),
+          ReasonField(
+              controller: _reasonCtrl, hint: 'Example: Medical needs...'),
         ];
 
       case LeaveType.lembur:
@@ -465,14 +486,20 @@ class _AjukanTabState extends State<AjukanTab> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: AppColors.isDark ? AppColors.accentBg : const Color(0xFFFFFBEB),
+              color: AppColors.isDark
+                  ? AppColors.accentBg
+                  : const Color(0xFFFFFBEB),
               border: Border.all(color: AppColors.accentLight),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               '🩺 Schedule your annual health check-up. A doctor note must '
               'be uploaded after the examination.',
-              style: TextStyle(fontSize: 12, color: AppColors.isDark ? AppColors.accentLight : const Color(0xFF744210)),
+              style: TextStyle(
+                  fontSize: 12,
+                  color: AppColors.isDark
+                      ? AppColors.accentLight
+                      : const Color(0xFF744210)),
             ),
           ),
           const SizedBox(height: 16),
@@ -550,41 +577,63 @@ class _AjukanTabState extends State<AjukanTab> {
   }
 }
 
-/// Tombol sekunder "Save as Draft" (outline), di bawah tombol Submit.
-class _SaveDraftButton extends StatelessWidget {
-  const _SaveDraftButton({
+/// Tombol aksi form: [filled] untuk aksi utama (Submit Request), outline untuk
+/// aksi sekunder (Save as Draft / Update Draft). Keduanya memakai padding yang
+/// sama supaya tingginya sama; spinner tampil di tombol yang sedang berjalan.
+/// Tampilannya sama dengan tombol di form Overtime Request.
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
     required this.label,
+    required this.filled,
     required this.enabled,
+    required this.isLoading,
     required this.onTap,
   });
 
   final String label;
+  final bool filled;
   final bool enabled;
+  final bool isLoading;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final foreground = filled ? Colors.white : AppColors.primaryText;
+
     return Opacity(
-      opacity: enabled ? 1 : 0.5,
+      opacity: enabled || isLoading ? 1 : 0.5,
       child: InkWell(
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: AppColors.card,
+            color: filled ? AppColors.primary : AppColors.card,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.primaryText, width: 1.5),
+            border: filled
+                ? null
+                : Border.all(color: AppColors.primaryText, width: 1.5),
           ),
-          child: Text(
-            label,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.primaryText,
-            ),
-          ),
+          child: isLoading
+              ? SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(
+                    strokeWidth: 2,
+                    color: foreground,
+                  ),
+                )
+              : Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w700,
+                    color: foreground,
+                  ),
+                ),
         ),
       ),
     );

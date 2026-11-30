@@ -288,7 +288,7 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
             enabled: _saving == null,
             onTap: () => _save(OvertimeSaveMode.release),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 10),
           _ActionButton(
             label: _isEditing ? 'Update Draft' : 'Save as Draft',
             filled: false,
@@ -330,7 +330,7 @@ class _ActionButton extends StatelessWidget {
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 16),
+          padding: const EdgeInsets.symmetric(vertical: 12),
           alignment: Alignment.center,
           decoration: BoxDecoration(
             color: filled ? AppColors.primary : AppColors.card,
@@ -350,6 +350,8 @@ class _ActionButton extends StatelessWidget {
                 )
               : Text(
                   label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
