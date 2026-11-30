@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_date_field.dart';
 import '../../../../core/widgets/app_text_field.dart';
@@ -74,8 +73,9 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
   }
 
   /// 4.0 → "4", 7.5 → "7.5".
-  static String _hoursText(double hours) =>
-      hours == hours.roundToDouble() ? hours.toStringAsFixed(0) : hours.toString();
+  static String _hoursText(double hours) => hours == hours.roundToDouble()
+      ? hours.toStringAsFixed(0)
+      : hours.toString();
 
   bool get _isEditing => widget.editing != null;
 
@@ -158,7 +158,8 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
     } on ApiException catch (e) {
       if (mounted) setState(() => _error = e.message);
     } catch (e, stack) {
-      AppLogger.error('Pengajuan lembur gagal dikirim (${mode.name})', e, stack);
+      AppLogger.error(
+          'Pengajuan lembur gagal dikirim (${mode.name})', e, stack);
       if (mounted) {
         setState(() => _error = mode == OvertimeSaveMode.draft
             ? 'Failed to save draft. Please try again.'
@@ -227,14 +228,16 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
                 if (minutes != null) ...[
                   const SizedBox(height: 12),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
                       color: AppColors.overtimeBg,
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.timer_outlined, size: 16, color: AppColors.overtime),
+                        Icon(Icons.timer_outlined,
+                            size: 16, color: AppColors.overtime),
                         const SizedBox(width: 8),
                         Text(
                           'Start to end: ${formatOvertimeDuration(minutes)}'
@@ -278,15 +281,17 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
             ),
           ),
           const SizedBox(height: 18),
-          AppButton(
+          _ActionButton(
             label: 'Submit Request',
-            variant: AppButtonVariant.green,
+            filled: true,
             isLoading: _saving == OvertimeSaveMode.release,
-            onPressed: () => _save(OvertimeSaveMode.release),
+            enabled: _saving == null,
+            onTap: () => _save(OvertimeSaveMode.release),
           ),
-          const SizedBox(height: 10),
-          _SaveDraftButton(
+          const SizedBox(height: 12),
+          _ActionButton(
             label: _isEditing ? 'Update Draft' : 'Save as Draft',
+            filled: false,
             isLoading: _saving == OvertimeSaveMode.draft,
             enabled: _saving == null,
             onTap: () => _save(OvertimeSaveMode.draft),
@@ -297,36 +302,42 @@ class _OvertimeSubmitTabState extends State<OvertimeSubmitTab> {
   }
 }
 
-/// Tombol sekunder "Save as Draft" (outline), di bawah tombol Submit. Tampilan
-/// sama dengan tombol serupa di form Leave Request; spinner tampil saat
-/// draftnya sedang disimpan.
-class _SaveDraftButton extends StatelessWidget {
-  const _SaveDraftButton({
+/// Tombol aksi form: [filled] untuk aksi utama (Submit Request), outline untuk
+/// aksi sekunder (Save as Draft / Update Draft). Keduanya memakai padding yang
+/// sama supaya tingginya sama; spinner tampil di tombol yang sedang berjalan.
+class _ActionButton extends StatelessWidget {
+  const _ActionButton({
     required this.label,
+    required this.filled,
     required this.enabled,
     required this.isLoading,
     required this.onTap,
   });
 
   final String label;
+  final bool filled;
   final bool enabled;
   final bool isLoading;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final foreground = filled ? Colors.white : AppColors.primaryText;
+
     return Opacity(
       opacity: enabled || isLoading ? 1 : 0.5,
       child: InkWell(
         onTap: enabled ? onTap : null,
         borderRadius: BorderRadius.circular(12),
         child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 14),
+          padding: const EdgeInsets.symmetric(vertical: 16),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: AppColors.card,
+            color: filled ? AppColors.primary : AppColors.card,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: AppColors.primaryText, width: 1.5),
+            border: filled
+                ? null
+                : Border.all(color: AppColors.primaryText, width: 1.5),
           ),
           child: isLoading
               ? SizedBox(
@@ -334,7 +345,7 @@ class _SaveDraftButton extends StatelessWidget {
                   height: 20,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    color: AppColors.primaryText,
+                    color: foreground,
                   ),
                 )
               : Text(
@@ -342,7 +353,7 @@ class _SaveDraftButton extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
-                    color: AppColors.primaryText,
+                    color: foreground,
                   ),
                 ),
         ),

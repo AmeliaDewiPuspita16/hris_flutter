@@ -1,6 +1,8 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/widgets/header_title_row.dart';
 import '../../domain/overtime_request_entry.dart';
 import '../../domain/overtime_submission.dart';
 import '../widgets/overtime_submit_tab.dart';
@@ -8,6 +10,9 @@ import '../widgets/overtime_submit_tab.dart';
 /// Layar edit draft lembur: form yang sama dengan tab Submit, terisi dari
 /// [entry]. Layar ditutup sendiri setelah [onSubmit] berhasil; bila gagal,
 /// pesannya tampil di form dan isian tetap ada.
+///
+/// Header meniru layar Overtime Request (hijau, sudut bawah bulat) supaya
+/// tampilannya seragam.
 class OvertimeEditScreen extends StatelessWidget {
   const OvertimeEditScreen({
     super.key,
@@ -23,20 +28,50 @@ class OvertimeEditScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: AppColors.bg,
-      appBar: AppBar(
-        title: const Text('Edit Draft'),
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        elevation: 0,
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
       ),
-      body: OvertimeSubmitTab(
-        editing: entry,
-        onSubmit: (submission, mode) async {
-          await onSubmit(submission, mode);
-          if (context.mounted) Navigator.of(context).pop();
-        },
+      child: Scaffold(
+        backgroundColor: AppColors.primary,
+        body: ColoredBox(
+          color: AppColors.primary,
+          child: SafeArea(
+            bottom: false,
+            child: ColoredBox(
+              color: AppColors.bg,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+                    decoration: BoxDecoration(
+                      color: AppColors.primary,
+                      borderRadius: BorderRadius.vertical(
+                        bottom: Radius.circular(28),
+                      ),
+                    ),
+                    child: const HeaderTitleRow(
+                      title: 'Edit Draft',
+                      showBack: true,
+                    ),
+                  ),
+                  Expanded(
+                    child: OvertimeSubmitTab(
+                      editing: entry,
+                      onSubmit: (submission, mode) async {
+                        await onSubmit(submission, mode);
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
