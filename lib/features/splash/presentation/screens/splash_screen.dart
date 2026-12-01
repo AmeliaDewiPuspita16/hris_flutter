@@ -52,7 +52,6 @@ class _SplashScreenState extends State<SplashScreen>
     // Latar hijau gelap — ikon status bar dibuat terang agar tetap terbaca.
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
       ),

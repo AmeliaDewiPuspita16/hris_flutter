@@ -121,7 +121,6 @@ class InventoryManagementScreen extends StatelessWidget {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Latar terang, jadi ikon status bar harus gelap.
       value: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
         statusBarIconBrightness:
             AppColors.isDark ? Brightness.light : Brightness.dark,
         statusBarBrightness:

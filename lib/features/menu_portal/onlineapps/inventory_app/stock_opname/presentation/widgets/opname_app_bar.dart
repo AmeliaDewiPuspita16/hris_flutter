@@ -31,7 +31,6 @@ class OpnameAppBar extends StatelessWidget implements PreferredSizeWidget {
       scrolledUnderElevation: 0,
       centerTitle: true,
       systemOverlayStyle: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
         statusBarIconBrightness:
             AppColors.isDark ? Brightness.light : Brightness.dark,
         statusBarBrightness:

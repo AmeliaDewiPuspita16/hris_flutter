@@ -900,12 +900,10 @@ class _BerandaScreenState extends State<BerandaScreen> {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: hasDarkHeader
           ? const SystemUiOverlayStyle(
-              statusBarColor: Colors.transparent,
               statusBarIconBrightness: Brightness.light,
               statusBarBrightness: Brightness.dark,
             )
           : const SystemUiOverlayStyle(
-              statusBarColor: Colors.transparent,
               statusBarIconBrightness: Brightness.dark,
               statusBarBrightness: Brightness.light,
             ),

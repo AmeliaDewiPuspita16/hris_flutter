@@ -74,7 +74,6 @@ class LeaveApprovalScreen extends StatelessWidget {
       // AnnotatedRegion milik BerandaScreen.
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.light,
           statusBarBrightness: Brightness.dark,
         ),

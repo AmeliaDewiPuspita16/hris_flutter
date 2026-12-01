@@ -171,7 +171,6 @@ class _OvertimeRequestScreenState extends State<OvertimeRequestScreen> {
   Widget _buildScaffold() {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
       ),

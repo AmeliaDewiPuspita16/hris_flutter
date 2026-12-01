@@ -23,7 +23,6 @@ class OpnameHeroHeader extends StatelessWidget {
 
   /// Status bar style for screens that use this header.
   static SystemUiOverlayStyle get overlayStyle => SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
         statusBarIconBrightness:
             AppColors.isDark ? Brightness.light : Brightness.dark,
         statusBarBrightness:

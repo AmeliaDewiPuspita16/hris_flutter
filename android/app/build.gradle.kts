@@ -79,6 +79,8 @@ kotlin {
 dependencies {
     // Pasangan dari isCoreLibraryDesugaringEnabled di atas.
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // WindowCompat.enableEdgeToEdge() di MainActivity butuh androidx.core 1.17+.
+    implementation("androidx.core:core-ktx:1.17.0")
 }
 
 flutter {
