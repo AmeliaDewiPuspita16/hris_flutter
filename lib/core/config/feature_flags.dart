@@ -29,19 +29,18 @@ class FeatureFlags {
   /// Ubah ke `true` setelah `fetchBalances` memakai endpoint sungguhan.
   static const leaveBalance = false;
 
-  /// Saklar utama tombol "Submit Request" dan "Save as Draft" di Leave
-  /// Request. Aktif bersama saklar per jenis di bawah: sebuah jenis hanya
-  /// bisa dikirim bila `leaveSubmit` DAN saklar jenisnya `true`.
-  static const leaveSubmit = true;
-
-  /// Saklar per jenis pengajuan. Ubah ke `true` setelah backend mengonfirmasi
-  /// API jenis itu (endpoint, body, dan nilai `leave_type`) dan sudah dites.
-  /// Selama `false`, tombol Submit/Draft jenis itu nonaktif dengan keterangan
-  /// "coming soon", supaya user tidak melihat "berhasil" padahal tidak ada
-  /// yang terkirim.
-  ///
-  /// Annual Leave: terhubung (`POST/PATCH/release` di `leave/request`).
-  static const leaveSubmitAnnual = true;
+  // Saklar per jenis pengajuan di Leave Request. Ubah ke `true` setelah
+  // backend mengonfirmasi API jenis itu (endpoint, body, dan nilai
+  // `leave_type`) dan sudah dites. Selama `false`, tombol Submit/Draft jenis
+  // itu nonaktif dengan keterangan "coming soon", supaya user tidak melihat
+  // "berhasil" padahal tidak ada yang terkirim.
+  //
+  // Annual Leave tidak punya saklar: sudah terhubung (`POST/PATCH/release`
+  // di `leave/request`) dan selalu aktif ([LeaveTypeX.isSubmitEnabled]).
+  //
+  // Jenis di bawah ini juga disembunyikan dari dropdown form (lihat
+  // `_formTypes` di `ajukan_tab.dart`). Untuk mengaktifkannya kembali: nyalakan
+  // saklarnya DAN buka komentar jenisnya di `_formTypes`.
 
   /// Off in Lieu: nilai `leave_type` belum dikonfirmasi backend.
   static const leaveSubmitOil = false;

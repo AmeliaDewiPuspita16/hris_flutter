@@ -1,10 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/config/feature_flags.dart';
 import '../../../../core/logging/app_logger.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_date_field.dart';
 import '../../../../core/widgets/app_date_range_field.dart';
@@ -19,7 +19,6 @@ import '../../domain/leave_request_draft.dart';
 import '../../domain/leave_type.dart';
 import '../bloc/history/leave_history_bloc.dart';
 import '../bloc/history/leave_history_event.dart';
-import 'attachment_field.dart';
 import 'duration_type_selector.dart';
 import 'reason_field.dart';
 import 'upload_field.dart';
@@ -61,7 +60,34 @@ class AjukanTab extends StatefulWidget {
 }
 
 class _AjukanTabState extends State<AjukanTab> {
-  late LeaveType _leaveType = LeaveTypeX.optionsFor(widget.role).first;
+  /// Jenis yang boleh dipilih di form. Sementara hanya Annual Leave; kodenya
+  /// untuk jenis lain tetap ada. Sengaja tidak mengubah [LeaveTypeX.optionsFor],
+  /// karena tab Status memakainya untuk chip filter.
+  ///
+  /// Untuk mengaktifkan jenis lain nanti: buka komentarnya di bawah, lalu
+  /// nyalakan saklarnya di `FeatureFlags` setelah backend mengonfirmasi
+  /// API-nya. Dropdown "Request Type" akan muncul sendiri begitu ada lebih dari
+  /// satu pilihan.
+  static const _formTypes = {
+    LeaveType.cutiTahunan,
+    // LeaveType.cutiPengganti, // Off in Lieu (FeatureFlags.leaveSubmitOil)
+    // LeaveType.izin, // Permission (FeatureFlags.leaveSubmitPermission)
+    // LeaveType.cekKesehatan, // Medical Check (FeatureFlags.leaveSubmitMedicalCheck)
+  };
+
+  /// Dropdown jenis hanya dipakai bila ada lebih dari satu pilihan. Dengan satu
+  /// pilihan (atau saat mengedit draft, yang jenisnya tidak bisa diganti),
+  /// kolom "Request Type" tetap tampil tapi baca-saja dan sudah terisi.
+  bool get _showTypeSelector =>
+      widget.editingEntry == null && _typeOptions.length > 1;
+
+  List<LeaveType> get _typeOptions {
+    final options =
+        LeaveTypeX.optionsFor(widget.role).where(_formTypes.contains).toList();
+    return options.isEmpty ? [LeaveType.cutiTahunan] : options;
+  }
+
+  late LeaveType _leaveType = _typeOptions.first;
   LeaveCategory _izinCategory = LeaveCategory.mcSakit;
   DurationType _durationType = DurationType.full;
 
@@ -91,9 +117,13 @@ class _AjukanTabState extends State<AjukanTab> {
     final draft = widget.initialDraft;
     if (draft == null) return;
 
-    final options = LeaveTypeX.optionsFor(widget.role);
+    // Draft yang sedang diedit tetap memakai jenisnya sendiri (mis. draft OIL
+    // dari HRIS), walau jenis itu tidak ada di dropdown form baru.
+    final options = _typeOptions;
     _leaveType =
-        options.contains(draft.leaveType) ? draft.leaveType : options.first;
+        widget.editingEntry != null || options.contains(draft.leaveType)
+            ? draft.leaveType
+            : options.first;
     _izinCategory = draft.izinCategory ?? _izinCategory;
     _durationType = draft.durationType;
     _startDate = draft.startDate;
@@ -146,16 +176,13 @@ class _AjukanTabState extends State<AjukanTab> {
     return null;
   }
 
-  /// Submit & draft aktif hanya bila fiturnya menyala DAN API jenis yang
-  /// dipilih sudah siap.
-  bool get _submitEnabled =>
-      FeatureFlags.leaveSubmit && _leaveType.isSubmitEnabled;
+  /// Submit & draft aktif hanya bila API jenis yang dipilih sudah siap.
+  bool get _submitEnabled => _leaveType.isSubmitEnabled;
 
   /// [asDraft] true = simpan sebagai draft (belum dirilis, masih bisa diedit
   /// dari tab Status); false = submit/release.
   Future<void> _handleSubmit({required bool asDraft}) async {
-    // Pengaman: API pengajuan belum ada (FeatureFlags.leaveSubmit, dan per
-    // jenis lewat LeaveTypeX.isSubmitEnabled).
+    // Pengaman: API jenis ini belum siap (LeaveTypeX.isSubmitEnabled).
     if (!_submitEnabled) return;
 
     // Ketukan kedua saat request berjalan tidak boleh mengirim ulang.
@@ -239,7 +266,7 @@ class _AjukanTabState extends State<AjukanTab> {
   Widget build(BuildContext context) {
     if (_submitted) return _buildSubmitted();
 
-    final options = LeaveTypeX.optionsFor(widget.role);
+    final options = _typeOptions;
 
     return SingleChildScrollView(
       // Ruang bawah: jarak napas + area aman (home indicator / sudut layar).
@@ -269,23 +296,28 @@ class _AjukanTabState extends State<AjukanTab> {
                 const SizedBox(height: 14),
                 Divider(height: 1, color: AppColors.border),
                 const SizedBox(height: 16),
-                AppDropdown<LeaveType>(
-                  label: 'Request Type',
-                  value: _leaveType,
-                  required: true,
+                if (_showTypeSelector)
+                  AppDropdown<LeaveType>(
+                    label: 'Request Type',
+                    value: _leaveType,
+                    required: true,
+                    items:
+                        options.map((o) => (value: o, label: o.label)).toList(),
+                    onChanged: (value) => setState(() {
+                      _leaveType = value;
+                      // Durasi dipakai Annual Leave & Permission; jangan
+                      // terbawa dari jenis sebelumnya.
+                      _durationType = DurationType.full;
+                      _submitError = null;
+                    }),
+                  )
+                else
                   // Mengedit draft tidak boleh mengganti jenis: ID jenis cuti
                   // tidak dikirim lewat PATCH.
-                  items: (widget.editingEntry == null ? options : [_leaveType])
-                      .map((o) => (value: o, label: o.label))
-                      .toList(),
-                  onChanged: (value) => setState(() {
-                    _leaveType = value;
-                    // Durasi dipakai Annual Leave & Permission; jangan
-                    // terbawa dari jenis sebelumnya.
-                    _durationType = DurationType.full;
-                    _submitError = null;
-                  }),
-                ),
+                  _ReadOnlyTypeField(
+                    label: 'Request Type',
+                    value: _leaveType.label,
+                  ),
                 const SizedBox(height: 16),
                 ..._buildDynamicFields(),
                 if (_submitError != null) ...[
@@ -299,7 +331,7 @@ class _AjukanTabState extends State<AjukanTab> {
             ),
           ),
           const SizedBox(height: 18),
-          // Nonaktif sampai API pengajuan ada (FeatureFlags.leaveSubmit).
+          // Nonaktif bila API jenis yang dipilih belum siap (isSubmitEnabled).
           // Form di atas tetap bisa diisi; hanya tombol kirim yang mati.
           _ActionButton(
             label: 'Submit Request',
@@ -417,12 +449,6 @@ class _AjukanTabState extends State<AjukanTab> {
               controller: _reasonCtrl, hint: 'Example: Family vacation...'),
           const SizedBox(height: 16),
           _urgentToggle(),
-          const SizedBox(height: 16),
-          AttachmentField(
-            fileName: _fileName,
-            defaultFile: 'lampiran_cuti_tahunan.pdf',
-            onChanged: (name) => setState(() => _fileName = name),
-          ),
         ];
 
       case LeaveType.cutiPengganti:
@@ -636,6 +662,48 @@ class _ActionButton extends StatelessWidget {
                 ),
         ),
       ),
+    );
+  }
+}
+
+/// Kolom "Request Type" versi baca-saja: tampilannya seperti kolom isian
+/// (label, tanda wajib, kotak berbingkai) tapi tanpa panah dropdown dan tidak
+/// bisa disentuh. Dipakai selama hanya ada satu jenis yang bisa diajukan.
+class _ReadOnlyTypeField extends StatelessWidget {
+  const _ReadOnlyTypeField({required this.label, required this.value});
+
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text.rich(
+          TextSpan(
+            text: label,
+            style: AppTextStyles.label,
+            children: [
+              TextSpan(
+                text: ' *',
+                style: TextStyle(color: AppColors.rejected),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 6),
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+          decoration: BoxDecoration(
+            color: AppColors.card,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: AppColors.border, width: 1.5),
+          ),
+          child: Text(value, style: AppTextStyles.body),
+        ),
+      ],
     );
   }
 }
