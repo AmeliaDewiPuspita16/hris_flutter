@@ -84,11 +84,11 @@ extension LeaveTypeX on LeaveType {
   /// Apakah Submit / Save as Draft untuk jenis ini sudah boleh dipakai
   /// (API-nya sudah dikonfirmasi backend). Diatur per jenis lewat
   /// `FeatureFlags.leaveSubmit*`, jadi jenis yang belum siap tidak mengirim
-  /// data palsu ke user. Dipakai bersama `FeatureFlags.leaveSubmit`.
+  /// data palsu ke user. Annual Leave selalu aktif (API-nya sudah terhubung).
   bool get isSubmitEnabled {
     switch (this) {
       case LeaveType.cutiTahunan:
-        return FeatureFlags.leaveSubmitAnnual;
+        return true;
 
       case LeaveType.izin:
         return FeatureFlags.leaveSubmitPermission;

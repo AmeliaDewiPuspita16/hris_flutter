@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
-import '../../../../core/config/feature_flags.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_card.dart';
@@ -40,7 +39,8 @@ class _StatusTabState extends State<StatusTab> {
   _StatusFilter _statusFilter = _StatusFilter.all;
   String _typeFilter = 'all';
 
-  bool get _hasActiveFilter => _statusFilter != _StatusFilter.all || _typeFilter != 'all';
+  bool get _hasActiveFilter =>
+      _statusFilter != _StatusFilter.all || _typeFilter != 'all';
 
   @override
   void dispose() {
@@ -52,13 +52,16 @@ class _StatusTabState extends State<StatusTab> {
     final query = _query.trim().toLowerCase();
 
     return items.where((history) {
-      if (_statusFilter == _StatusFilter.pending && history.status != AppStatus.pending) {
+      if (_statusFilter == _StatusFilter.pending &&
+          history.status != AppStatus.pending) {
         return false;
       }
-      if (_statusFilter == _StatusFilter.approved && history.status != AppStatus.present) {
+      if (_statusFilter == _StatusFilter.approved &&
+          history.status != AppStatus.present) {
         return false;
       }
-      if (_statusFilter == _StatusFilter.rejected && history.status != AppStatus.rejected) {
+      if (_statusFilter == _StatusFilter.rejected &&
+          history.status != AppStatus.rejected) {
         return false;
       }
       if (_statusFilter == _StatusFilter.draft && !history.isDraft) {
@@ -69,7 +72,8 @@ class _StatusTabState extends State<StatusTab> {
       }
       if (query.isNotEmpty) {
         final haystack =
-            '${history.type} ${history.date} ${history.note} ${history.reason ?? ''}'.toLowerCase();
+            '${history.type} ${history.date} ${history.note} ${history.reason ?? ''}'
+                .toLowerCase();
         if (!haystack.contains(query)) return false;
       }
       return true;
@@ -108,21 +112,14 @@ class _StatusTabState extends State<StatusTab> {
     final bloc = context.read<LeaveHistoryBloc>();
     final repository = context.read<PengajuanRepository>();
 
-    // Pengaman: API pengajuan belum ada (FeatureFlags.leaveSubmit).
-    if (!FeatureFlags.leaveSubmit) {
-      messenger.showSnackBar(
-        const SnackBar(content: Text('Submitting is not available yet.')),
-      );
-      return;
-    }
-
     final draft = entry.draft;
 
     // API per jenis belum tentu siap (lihat LeaveTypeX.isSubmitEnabled).
     if (draft != null && !draft.leaveType.isSubmitEnabled) {
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Submitting ${draft.leaveType.label} requests is coming soon.'),
+          content: Text(
+              'Submitting ${draft.leaveType.label} requests is coming soon.'),
         ),
       );
       return;
@@ -131,7 +128,8 @@ class _StatusTabState extends State<StatusTab> {
     if (draft == null || (draft.startDate == null && draft.date == null)) {
       messenger.showSnackBar(
         const SnackBar(
-          content: Text('Please edit the draft and fill in the required fields first.'),
+          content: Text(
+              'Please edit the draft and fill in the required fields first.'),
         ),
       );
       return;
@@ -140,7 +138,8 @@ class _StatusTabState extends State<StatusTab> {
     try {
       final released = await repository.releaseDraft(entry);
       bloc.add(LeaveHistoryLocalItemReplaced(entry.id, released));
-      messenger.showSnackBar(const SnackBar(content: Text('Request submitted.')));
+      messenger
+          .showSnackBar(const SnackBar(content: Text('Request submitted.')));
     } on ApiException catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(e.message)));
     }
@@ -169,7 +168,9 @@ class _StatusTabState extends State<StatusTab> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildSearchBar(),
-            Expanded(child: filtered.isEmpty ? _buildEmpty() : _buildHistory(filtered)),
+            Expanded(
+                child:
+                    filtered.isEmpty ? _buildEmpty() : _buildHistory(filtered)),
           ],
         );
       },
@@ -190,12 +191,15 @@ class _StatusTabState extends State<StatusTab> {
                 style: TextStyle(fontSize: 13, color: AppColors.text),
                 decoration: InputDecoration(
                   hintText: 'Search leave requests',
-                  hintStyle: TextStyle(fontSize: 12.5, color: AppColors.textMuted),
-                  prefixIcon: Icon(Icons.search, size: 18, color: AppColors.textMuted),
+                  hintStyle:
+                      TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+                  prefixIcon:
+                      Icon(Icons.search, size: 18, color: AppColors.textMuted),
                   suffixIcon: _query.isEmpty
                       ? null
                       : IconButton(
-                          icon: Icon(Icons.close, size: 16, color: AppColors.textMuted),
+                          icon: Icon(Icons.close,
+                              size: 16, color: AppColors.textMuted),
                           onPressed: () {
                             _searchController.clear();
                             setState(() => _query = '');
@@ -277,7 +281,10 @@ class _StatusTabState extends State<StatusTab> {
                     children: [
                       Text(
                         'Filter',
-                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.text),
+                        style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: AppColors.text),
                       ),
                       const Spacer(),
                       TextButton(
@@ -287,7 +294,8 @@ class _StatusTabState extends State<StatusTab> {
                         }),
                         style: TextButton.styleFrom(
                           foregroundColor: AppColors.primaryText,
-                          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                          textStyle: const TextStyle(
+                              fontSize: 13, fontWeight: FontWeight.w700),
                         ),
                         child: const Text('Reset'),
                       ),
@@ -299,7 +307,8 @@ class _StatusTabState extends State<StatusTab> {
                     spacing: 8,
                     runSpacing: 8,
                     children: _StatusFilter.values.map((filter) {
-                      final label = filter.name[0].toUpperCase() + filter.name.substring(1);
+                      final label = filter.name[0].toUpperCase() +
+                          filter.name.substring(1);
                       return _FilterChip(
                         label: label,
                         selected: status == filter,
@@ -336,7 +345,8 @@ class _StatusTabState extends State<StatusTab> {
                         foregroundColor: Colors.white,
                         elevation: 0,
                         padding: const EdgeInsets.symmetric(vertical: 13),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12)),
                       ),
                       onPressed: () {
                         setState(() {
@@ -345,7 +355,8 @@ class _StatusTabState extends State<StatusTab> {
                         });
                         Navigator.pop(sheetContext);
                       },
-                      child: const Text('Apply', style: TextStyle(fontWeight: FontWeight.w700)),
+                      child: const Text('Apply',
+                          style: TextStyle(fontWeight: FontWeight.w700)),
                     ),
                   ),
                 ],
@@ -364,7 +375,8 @@ class _StatusTabState extends State<StatusTab> {
       separatorBuilder: (_, __) => const SizedBox(height: 10),
       itemBuilder: (context, index) {
         final history = items[index];
-        final icon = LeaveTypeX.fromLabel(history.type)?.icon ?? Icons.event_note_outlined;
+        final icon = LeaveTypeX.fromLabel(history.type)?.icon ??
+            Icons.event_note_outlined;
 
         return AppCard(
           padding: const EdgeInsets.all(14),
@@ -400,7 +412,8 @@ class _StatusTabState extends State<StatusTab> {
                             ),
                           ),
                         ),
-                        StatusBadge(status: history.status, label: history.statusLabel),
+                        StatusBadge(
+                            status: history.status, label: history.statusLabel),
                       ],
                     ),
                     const SizedBox(height: 6),
@@ -467,14 +480,18 @@ class _SheetLabel extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 8),
       child: Text(
         text,
-        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.textMuted),
+        style: TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textMuted),
       ),
     );
   }
 }
 
 class _FilterChip extends StatelessWidget {
-  const _FilterChip({required this.label, required this.selected, required this.onTap});
+  const _FilterChip(
+      {required this.label, required this.selected, required this.onTap});
 
   final String label;
   final bool selected;
