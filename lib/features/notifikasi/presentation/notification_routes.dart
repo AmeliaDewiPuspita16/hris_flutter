@@ -1,12 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/logging/app_logger.dart';
+import '../../leave_approval/presentation/screens/leave_approval_screen.dart';
 import '../../menu_portal/data_app/indent_vehicle/presentation/screens/indent_vehicle_screen.dart';
 import '../../menu_portal/data_app/observation_department/presentation/screens/observation_dept_screen.dart';
 import '../../menu_portal/onlineapps/hse_work_request/presentation/screens/hse_work_request_list_screen.dart';
 import '../../menu_portal/onlineapps/procurement/presentation/screens/procurement_page.dart';
 import '../../menu_portal/onlineapps/work_order/est_request/presentation/screens/est_request_screen.dart';
 import '../../menu_portal/onlineapps/work_order/it_request/presentation/screens/it_request_screen.dart';
+import '../../overtime_request/presentation/screens/overtime_request_screen.dart';
+import '../../pengajuan/presentation/screens/pengajuan_screen.dart';
+import '../../shared/domain/role.dart';
 import '../domain/notification_link.dart';
 
 /// Layar yang dibuka saat notifikasi server di-tap.
@@ -21,13 +25,19 @@ class NotificationRoutes {
   /// Membuka tujuan notifikasi yang di-tap: halaman modulnya, di tab yang
   /// relevan, dengan kartu request yang dimaksud dikedipkan (lihat
   /// `FlashHighlight`). Tanpa tujuan, tidak melakukan apa-apa.
-  static Future<void> open(BuildContext context, NotificationLink link) async {
+  ///
+  /// [role] dipakai layar Leave Request (saldo cuti per role).
+  static Future<void> open(
+    BuildContext context,
+    NotificationLink link, {
+    Role role = Role.nonExecutive,
+  }) async {
     AppLogger.info(
       'Notifikasi di-tap: module=${link.module} type=${link.type} '
       'audience=${link.audience} id=${link.refId}',
     );
 
-    final screen = screenFor(link);
+    final screen = screenFor(link, role: role);
     if (screen == null) return;
 
     await Navigator.of(context).push(
@@ -37,7 +47,10 @@ class NotificationRoutes {
 
   /// Null kalau modulnya tidak dikenal (mis. pesan uji dari Firebase
   /// console) — cukup ditandai sudah dibaca.
-  static Widget? screenFor(NotificationLink link) {
+  static Widget? screenFor(
+    NotificationLink link, {
+    Role role = Role.nonExecutive,
+  }) {
     // Dicocokkan dengan awalan: nama modul observation dari backend bisa
     // `observation`, `observation_department`, dst.
     if (NotificationLink.isObservationModule(link.module)) {
@@ -48,7 +61,28 @@ class NotificationRoutes {
         highlightId: link.refId?.toString(),
       );
     }
-    return _moduleScreen(link);
+    return _hrisScreen(link, role) ?? _moduleScreen(link);
+  }
+
+  /// Leave / Overtime HRIS. HOD (approver) ke halaman Approvals dengan
+  /// filter kategorinya, pemohon ke tab Status pengajuannya sendiri.
+  static Widget? _hrisScreen(NotificationLink link, Role role) {
+    final isLeave = link.module == NotificationLink.moduleHrisLeave;
+    if (!isLeave && link.module != NotificationLink.moduleHrisOvertime) {
+      return null;
+    }
+
+    if (link.isApprover) {
+      return LeaveApprovalScreen(
+        initialCategory: isLeave
+            ? LeaveApprovalCategory.leave
+            : LeaveApprovalCategory.overtime,
+      );
+    }
+
+    return isLeave
+        ? PengajuanScreen(role: role, openStatusTab: true)
+        : const OvertimeRequestScreen(openStatusTab: true);
   }
 
   static Widget? _moduleScreen(NotificationLink link) => switch (link.module) {

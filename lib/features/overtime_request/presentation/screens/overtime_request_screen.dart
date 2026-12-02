@@ -32,9 +32,13 @@ class OvertimeRequestScreen extends StatefulWidget {
     super.key,
     this.showBack = true,
     this.repository,
+    this.openStatusTab = false,
   });
 
   final bool showBack;
+
+  /// Langsung buka tab Status, mis. dari notifikasi keputusan HOD.
+  final bool openStatusTab;
 
   /// Diisi test; di aplikasi diambil dari [RepositoryProvider].
   final OvertimeRepository? repository;
@@ -44,7 +48,8 @@ class OvertimeRequestScreen extends StatefulWidget {
 }
 
 class _OvertimeRequestScreenState extends State<OvertimeRequestScreen> {
-  _OvertimeTab _tab = _OvertimeTab.summary;
+  late _OvertimeTab _tab =
+      widget.openStatusTab ? _OvertimeTab.status : _OvertimeTab.summary;
 
   late final OvertimeRepository _repository =
       widget.repository ?? context.read<OvertimeRepository>();

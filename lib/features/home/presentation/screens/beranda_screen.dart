@@ -42,6 +42,7 @@ import '../../../weather/presentation/screens/weather_forecast_screen.dart';
 import '../../../notifikasi/data/pending_approval_checker.dart';
 import '../../../notifikasi/domain/notification_category.dart';
 import '../../../notifikasi/domain/notification_filter.dart';
+import '../../../notifikasi/domain/notification_link.dart';
 import '../widgets/approval_summary_banner.dart';
 import '../../../pengajuan/data/pengajuan_repository.dart';
 import '../../../pengajuan/domain/leave_history_entry.dart';
@@ -575,8 +576,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
     final link = notification.link;
     if (link == null) return;
 
-    NotificationRoutes.open(context, link).then((_) {
-      if (mounted) _loadServerNotifications();
+    NotificationRoutes.open(context, link, role: _role).then((_) {
+      if (!mounted) return;
+      _loadServerNotifications();
+      // Keputusan yang diambil di Approvals (dibuka dari notifikasi) juga
+      // harus menggerakkan badge dan banner di Beranda.
+      if (link.module == NotificationLink.moduleHrisLeave ||
+          link.module == NotificationLink.moduleHrisOvertime) {
+        _loadLeaveApprovalCount();
+      }
     });
   }
 

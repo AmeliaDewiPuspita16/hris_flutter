@@ -1,4 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hris_mobile/features/leave_approval/presentation/screens/leave_approval_screen.dart';
+import 'package:hris_mobile/features/overtime_request/presentation/screens/overtime_request_screen.dart';
+import 'package:hris_mobile/features/pengajuan/presentation/screens/pengajuan_screen.dart';
+import 'package:hris_mobile/features/shared/domain/role.dart';
 import 'package:hris_mobile/features/menu_portal/data_app/indent_vehicle/presentation/screens/indent_vehicle_screen.dart';
 import 'package:hris_mobile/features/menu_portal/data_app/observation_department/presentation/screens/observation_dept_screen.dart';
 import 'package:hris_mobile/features/notifikasi/data/notification_inbox_repository.dart';
@@ -131,6 +135,40 @@ void main() {
         expect(screen, isA<ObservationDeptScreen>(), reason: module);
         expect((screen as ObservationDeptScreen).highlightId, '12');
       }
+    });
+
+    test('Leave HRIS: HOD ke Approvals (filter Leave), pemohon ke tab Status',
+        () {
+      final approver = NotificationRoutes.screenFor(
+        link('hris_leave', 'approver', type: 'approval_needed'),
+      );
+      final requester = NotificationRoutes.screenFor(
+        link('hris_leave', 'requester', type: 'approved'),
+        role: Role.executive,
+      );
+
+      expect(approver, isA<LeaveApprovalScreen>());
+      expect((approver as LeaveApprovalScreen).initialCategory,
+          LeaveApprovalCategory.leave);
+      expect(requester, isA<PengajuanScreen>());
+      expect((requester as PengajuanScreen).openStatusTab, isTrue);
+      expect(requester.role, Role.executive);
+    });
+
+    test(
+        'Overtime HRIS: HOD ke Approvals (filter Overtime), pemohon ke tab Status',
+        () {
+      final approver = NotificationRoutes.screenFor(
+        link('hris_overtime', 'approver', type: 'approval_needed'),
+      );
+      final requester = NotificationRoutes.screenFor(
+        link('hris_overtime', 'requester', type: 'rejected'),
+      );
+
+      expect((approver as LeaveApprovalScreen).initialCategory,
+          LeaveApprovalCategory.overtime);
+      expect(requester, isA<OvertimeRequestScreen>());
+      expect((requester as OvertimeRequestScreen).openStatusTab, isTrue);
     });
 
     test('modul tidak dikenal tidak membuka apa-apa', () {
