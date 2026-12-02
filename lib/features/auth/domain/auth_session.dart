@@ -47,6 +47,11 @@ class AuthSession {
       user = {...user, 'cover': json['cover']};
     }
 
+    // Sama dengan cover: `is_exe` boleh di dalam `user` maupun sejajar.
+    if (!user.containsKey('is_exe') && json.containsKey('is_exe')) {
+      user = {...user, 'is_exe': json['is_exe']};
+    }
+
     final tokenType = json['token_type'];
 
     return AuthSession(

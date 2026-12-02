@@ -168,10 +168,9 @@ class HrisMenuConfig {
           onTap: onOvertimeRequest,
           // API vendor masih error; aktifkan lagi setelah diperbaiki.
           isReady: true,
-          // SEMENTARA tanpa gerbang role: requirement-nya hanya untuk
-          // Non-Executive, tapi role di AuthGate masih dipatok sehingga
-          // item ini akan selalu tersembunyi. Pasang aturan role setelah
-          // pemetaan role dari API diputuskan.
+          // Hanya untuk Non-Executive: disembunyikan bila login mengirim
+          // `is_exe: true`. Server tetap penentu terakhir.
+          isVisible: (c) => !(c.user?.isExe ?? false),
         ),
 
         // ── Employee ───────────────────────────────────────────────────

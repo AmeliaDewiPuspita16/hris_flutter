@@ -24,6 +24,7 @@ class AuthUser {
     this.avatar,
     this.roles = const [],
     this.cover,
+    this.isExe = false,
   });
 
   final int id;
@@ -51,6 +52,13 @@ class AuthUser {
   /// belum mengirimnya — header Profil memakai gambar bawaan.
   final ProfileCover? cover;
 
+  /// Karyawan level Executive (`is_exe` di respons login). Executive tidak
+  /// mengajukan lembur, jadi menu Overtime Request disembunyikan.
+  ///
+  /// Default false: sesi lama yang tersimpan sebelum field ini ada, atau
+  /// respons yang tidak mengirimnya, tetap melihat menu seperti biasa.
+  final bool isExe;
+
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     return AuthUser(
       id: _asInt(json['id']) ?? 0,
@@ -67,6 +75,7 @@ class AuthUser {
       avatar: _asString(json['avatar']),
       roles: _rolesFrom(json['roles']),
       cover: ProfileCover.fromJson(json['cover']),
+      isExe: _asBool(json['is_exe']),
     );
   }
 
@@ -90,6 +99,7 @@ class AuthUser {
         for (final role in roles) {'name': role},
       ],
       'cover': cover?.toJson(),
+      'is_exe': isExe,
     };
   }
 
@@ -109,6 +119,7 @@ class AuthUser {
         avatar: avatar,
         roles: roles,
         cover: cover,
+        isExe: isExe,
       );
 
   /// Nama panggilan untuk sapaan di Beranda.
@@ -249,6 +260,17 @@ class AuthUser {
     if (value is num) return value.toInt();
     if (value is String) return int.tryParse(value);
     return null;
+  }
+
+  /// Server bisa mengirim boolean sebagai `true`, `1`, atau `"1"`/`"true"`.
+  static bool _asBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final v = value.trim().toLowerCase();
+      return v == 'true' || v == '1';
+    }
+    return false;
   }
 
   static String? _asString(dynamic value) {
