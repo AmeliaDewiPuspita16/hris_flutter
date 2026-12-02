@@ -55,7 +55,6 @@ import '../../../hris_menu/presentation/screens/hris_menu_screen.dart';
 import '../../../menu_portal/onlineapps/hse_work_request/data/hse_work_request_repository.dart';
 import '../../../menu_portal/onlineapps/hse_work_request/presentation/screens/hse_work_request_list_screen.dart';
 import '../../../notifikasi/domain/app_notification.dart';
-import '../../../notifikasi/domain/notification_demo_data.dart';
 import '../../../notifikasi/presentation/notification_routes.dart';
 import '../../../notifikasi/presentation/screens/notifikasi_screen.dart';
 import '../../../auth/domain/auth_user.dart';
@@ -130,7 +129,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
 
   /// Daftar notifikasi dipegang di sini, bukan di NotifikasiScreen, supaya
   /// titik penanda di lonceng tetap benar setelah layar itu ditutup.
-  List<AppNotification> _notifications = NotificationDemoData.initial();
+  List<AppNotification> _notifications = [];
 
   /// Request indent yang menunggu kendaraan (dari server), dipegang supaya
   /// sheet Assign bisa dibuka dengan data lengkapnya. Kosong untuk akun yang
@@ -171,8 +170,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
   /// a new ApiClient has no login token, so every call came back 401
   /// (same trap as [_approvalsWaitingRepository] below).
   late final LeaveApprovalRepository _leaveApprovalRepository =
-      widget.leaveApprovalRepository ??
-          context.read<LeaveApprovalRepository>();
+      widget.leaveApprovalRepository ?? context.read<LeaveApprovalRepository>();
 
   /// Jumlah pengajuan Leave yang menunggu keputusan HOD, dibaca dari
   /// [_leaveApprovalRepository] (BUKAN dihitung dari notifikasi).
@@ -399,9 +397,6 @@ class _BerandaScreenState extends State<BerandaScreen> {
   }
 
   Future<void> _loadLeaveApprovalCount() async {
-    // Belum ada endpoint Leave Approvals: jumlahnya tetap 0 supaya banner
-    // dan badge tidak menampilkan data dummy (FeatureFlags.leaveApproval).
-    if (!FeatureFlags.leaveApproval) return;
     // The endpoint is for role `hod` only; anyone else would just get a 403.
     if (!(widget.user?.isHod ?? false)) return;
 

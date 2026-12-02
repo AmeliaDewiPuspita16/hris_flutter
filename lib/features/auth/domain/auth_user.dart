@@ -24,6 +24,7 @@ class AuthUser {
     this.avatar,
     this.roles = const [],
     this.cover,
+    this.isExecutive,
   });
 
   final int id;
@@ -51,6 +52,14 @@ class AuthUser {
   /// belum mengirimnya — header Profil memakai gambar bawaan.
   final ProfileCover? cover;
 
+  /// Executive atau bukan, dari `is_exe` di respons login (`true` = executive,
+  /// `false` = non-executive).
+  ///
+  /// Null berarti belum diketahui, mis. pada sesi yang tersimpan sebelum field
+  /// ini dibaca. Pemeriksa harus memperlakukan null sebagai "belum tahu", bukan
+  /// sebagai false (lihat [canUseOvertime]).
+  final bool? isExecutive;
+
   factory AuthUser.fromJson(Map<String, dynamic> json) {
     return AuthUser(
       id: _asInt(json['id']) ?? 0,
@@ -67,6 +76,7 @@ class AuthUser {
       avatar: _asString(json['avatar']),
       roles: _rolesFrom(json['roles']),
       cover: ProfileCover.fromJson(json['cover']),
+      isExecutive: _asBool(json['is_exe']),
     );
   }
 
@@ -90,6 +100,7 @@ class AuthUser {
         for (final role in roles) {'name': role},
       ],
       'cover': cover?.toJson(),
+      'is_exe': isExecutive,
     };
   }
 
@@ -109,6 +120,7 @@ class AuthUser {
         avatar: avatar,
         roles: roles,
         cover: cover,
+        isExecutive: isExecutive,
       );
 
   /// Nama panggilan untuk sapaan di Beranda.
@@ -172,6 +184,15 @@ class AuthUser {
   /// UI, server tetap penentu terakhir.
   bool get isHod => hasRole('hod');
 
+  /// Boleh memakai menu Overtime Request: hanya untuk non-executive (executive
+  /// memakai Off in Lieu). Selama status executive belum diketahui ([isExecutive]
+  /// null, mis. sesi lama sebelum `is_exe` dibaca), menu tetap ditampilkan —
+  /// lebih baik terlihat daripada hilang tanpa sebab.
+  ///
+  /// Sama seperti getter lain di sini: hanya untuk menampilkan/menyembunyikan
+  /// menu, server tetap penentu terakhir.
+  bool get canUseOvertime => isExecutive != true;
+
   /// Role e-procurement. Pemilik salah satunya boleh melihat menu
   /// Procurement Monitoring di Online Apps (tidak harus semuanya).
   static const eprocurementRoles = [
@@ -223,7 +244,9 @@ class AuthUser {
 
   /// yang mendapat menu Inventory > Management
   bool get canAccessInventoryManagement =>
-      hasRole('admin') || hasRole('inventory-admin') || hasRole('inventory-reviewer');
+      hasRole('admin') ||
+      hasRole('inventory-admin') ||
+      hasRole('inventory-reviewer');
 
   /// yang mendapat menu Inventory > Management > Stock Opname
   bool get canAccessStockOpname =>
@@ -254,5 +277,18 @@ class AuthUser {
   static String? _asString(dynamic value) {
     if (value is String) return value;
     return value?.toString();
+  }
+
+  /// `is_exe` datang sebagai boolean; angka 0/1 dan teks "true"/"false" juga
+  /// diterima. Selain itu dianggap tidak diketahui (null).
+  static bool? _asBool(dynamic value) {
+    if (value is bool) return value;
+    if (value is num) return value != 0;
+    if (value is String) {
+      final text = value.trim().toLowerCase();
+      if (text == 'true' || text == '1') return true;
+      if (text == 'false' || text == '0') return false;
+    }
+    return null;
   }
 }
