@@ -45,9 +45,6 @@ class FeatureFlags {
   /// Off in Lieu: nilai `leave_type` belum dikonfirmasi backend.
   static const leaveSubmitOil = false;
 
-  /// Permission: endpoint dan nilai `leave_type` belum dikonfirmasi backend.
-  static const leaveSubmitPermission = false;
-
   /// Medical Check: endpoint dan nilai `leave_type` belum dikonfirmasi.
   static const leaveSubmitMedicalCheck = false;
 

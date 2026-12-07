@@ -37,7 +37,7 @@ class PengajuanRepository {
 
   static const _simulatedLatency = Duration(milliseconds: 500);
 
-  /// Saldo tiap jenis cuti/izin/lembur untuk pegawai yang login.
+  /// Saldo tiap jenis cuti/lembur untuk pegawai yang login.
   ///
   /// [showPersonalLembur] menentukan kartu "Lembur" vs "Cuti Pengganti" yang
   /// muncul — aturan yang sama dengan `LeaveTypeX.showPersonalLembur`,
@@ -63,14 +63,6 @@ class PengajuanRepository {
         unit: 'Days',
         color: AppColors.rejected,
         background: AppColors.rejectedBg,
-      ),
-      LeaveBalance(
-        label: 'Permission',
-        used: 2,
-        total: 6,
-        unit: 'Days',
-        color: AppColors.pending,
-        background: AppColors.pendingBg,
       ),
       if (showPersonalLembur)
         const LeaveBalance(
@@ -112,8 +104,9 @@ class PengajuanRepository {
     final entries = <LeaveHistoryEntry>[];
     for (var i = 0; i < rows.length; i++) {
       final row = rows[i];
-      final entry =
-          row is Map<String, dynamic> ? LeaveHistoryEntry.fromApi(row, index: i) : null;
+      final entry = row is Map<String, dynamic>
+          ? LeaveHistoryEntry.fromApi(row, index: i)
+          : null;
 
       if (entry == null) {
         AppLogger.info('Riwayat cuti: baris #$i dilewati (bentuk tidak valid)');
@@ -224,7 +217,7 @@ class PengajuanRepository {
   }
 
   /// Endpoint edit/release yang tersedia baru milik `leave_request`. Draft
-  /// jenis lain (izin, lembur, cek kesehatan) juga ada, tapi endpoint-nya
+  /// jenis lain (lembur, cek kesehatan) juga ada, tapi endpoint-nya
   /// belum diketahui; ditolak dengan pesan jelas, bukan salah alamat.
   ///
   /// Sumber kosong dianggap `leave_request` (respons lama tanpa `source`).
@@ -285,8 +278,7 @@ class PengajuanRepository {
     };
   }
 
-  String _apiDate(DateTime d) =>
-      '${d.year.toString().padLeft(4, '0')}-'
+  String _apiDate(DateTime d) => '${d.year.toString().padLeft(4, '0')}-'
       '${d.month.toString().padLeft(2, '0')}-'
       '${d.day.toString().padLeft(2, '0')}';
 

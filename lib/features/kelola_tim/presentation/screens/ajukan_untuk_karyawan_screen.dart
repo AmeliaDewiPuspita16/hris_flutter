@@ -5,6 +5,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_dropdown.dart';
 import '../../../../core/widgets/app_text_field.dart';
+import '../../../leave_permission/domain/leave_category.dart';
 import '../../../pengajuan/domain/leave_type.dart';
 import '../../../shared/domain/role.dart';
 import '../../domain/team_member.dart';
@@ -19,7 +20,8 @@ class AjukanUntukKaryawanScreen extends StatefulWidget {
   final TeamMember member;
 
   @override
-  State<AjukanUntukKaryawanScreen> createState() => _AjukanUntukKaryawanScreenState();
+  State<AjukanUntukKaryawanScreen> createState() =>
+      _AjukanUntukKaryawanScreenState();
 }
 
 class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
@@ -65,7 +67,8 @@ class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
         backgroundColor: AppColors.card,
         foregroundColor: AppColors.text,
         elevation: 0,
-        title: const Text('Ajukan untuk Karyawan', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
+        title: const Text('Ajukan untuk Karyawan',
+            style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700)),
       ),
       body: SafeArea(
         child: _submitted
@@ -82,12 +85,18 @@ class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
                         decoration: BoxDecoration(
                           color: AppColors.presentBg,
                           shape: BoxShape.circle,
-                          border: Border.all(color: AppColors.presentMid, width: 2),
+                          border:
+                              Border.all(color: AppColors.presentMid, width: 2),
                         ),
                         child: const Text('✅', style: TextStyle(fontSize: 36)),
                       ),
                       const SizedBox(height: 16),
-                      Text('Pengajuan untuk ${m.name} Terkirim', textAlign: TextAlign.center, style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.present)),
+                      Text('Pengajuan untuk ${m.name} Terkirim',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w800,
+                              color: AppColors.present)),
                     ],
                   ),
                 ),
@@ -103,7 +112,9 @@ class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
                       label: 'Jenis Pengajuan',
                       value: _leaveType,
                       required: true,
-                      items: LeaveTypeX.optionsFor(Role.nonExecutive).map((o) => (value: o, label: o.label)).toList(),
+                      items: LeaveTypeX.optionsFor(Role.nonExecutive)
+                          .map((o) => (value: o, label: o.label))
+                          .toList(),
                       onChanged: (v) => setState(() => _leaveType = v),
                     ),
                     if (_leaveType == LeaveType.izin) ...[
@@ -112,16 +123,30 @@ class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
                         label: 'Kategori Izin',
                         value: _izinCategory,
                         required: true,
-                        items: LeaveCategory.values.map((c) => (value: c, label: c.label)).toList(),
+                        items: LeaveCategory.values
+                            .map((c) => (value: c, label: c.label))
+                            .toList(),
                         onChanged: (v) => setState(() => _izinCategory = v),
                       ),
                     ],
                     const SizedBox(height: 16),
                     Row(
                       children: [
-                        Expanded(child: AppTextField(label: 'Tanggal Mulai', controller: _startDateCtrl, hint: 'DD/MM/YYYY', required: true, icon: Icons.calendar_today_outlined)),
+                        Expanded(
+                            child: AppTextField(
+                                label: 'Tanggal Mulai',
+                                controller: _startDateCtrl,
+                                hint: 'DD/MM/YYYY',
+                                required: true,
+                                icon: Icons.calendar_today_outlined)),
                         const SizedBox(width: 12),
-                        Expanded(child: AppTextField(label: 'Tanggal Selesai', controller: _endDateCtrl, hint: 'DD/MM/YYYY', required: true, icon: Icons.calendar_today_outlined)),
+                        Expanded(
+                            child: AppTextField(
+                                label: 'Tanggal Selesai',
+                                controller: _endDateCtrl,
+                                hint: 'DD/MM/YYYY',
+                                required: true,
+                                icon: Icons.calendar_today_outlined)),
                       ],
                     ),
                     const SizedBox(height: 14),
@@ -136,12 +161,18 @@ class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
                           children: [
                             Checkbox(
                               value: _belowOneDay,
-                              onChanged: (v) => setState(() => _belowOneDay = v ?? false),
+                              onChanged: (v) =>
+                                  setState(() => _belowOneDay = v ?? false),
                               activeColor: AppColors.primaryText,
-                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              materialTapTargetSize:
+                                  MaterialTapTargetSize.shrinkWrap,
                             ),
                             const SizedBox(width: 4),
-                            Text('Kurang dari sehari (per jam)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSub)),
+                            Text('Kurang dari sehari (per jam)',
+                                style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w600,
+                                    color: AppColors.textSub)),
                           ],
                         ),
                       ),
@@ -150,16 +181,31 @@ class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
                       const SizedBox(height: 8),
                       Row(
                         children: [
-                          Expanded(child: AppTextField(label: 'Jam Mulai', controller: _startTimeCtrl, hint: '00:00')),
+                          Expanded(
+                              child: AppTextField(
+                                  label: 'Jam Mulai',
+                                  controller: _startTimeCtrl,
+                                  hint: '00:00')),
                           const SizedBox(width: 12),
-                          Expanded(child: AppTextField(label: 'Jam Selesai', controller: _endTimeCtrl, hint: '00:00')),
+                          Expanded(
+                              child: AppTextField(
+                                  label: 'Jam Selesai',
+                                  controller: _endTimeCtrl,
+                                  hint: '00:00')),
                         ],
                       ),
                     ],
                     const SizedBox(height: 16),
-                    _labeledTextArea(label: 'Keterangan', controller: _descriptionCtrl, hint: 'Contoh: Menikahkan anak, sakit, dll...'),
+                    _labeledTextArea(
+                        label: 'Keterangan',
+                        controller: _descriptionCtrl,
+                        hint: 'Contoh: Menikahkan anak, sakit, dll...'),
                     const SizedBox(height: 16),
-                    _labeledTextArea(label: 'Catatan Internal (opsional)', controller: _internalNoteCtrl, hint: 'Catatan khusus HR/Admin, tidak terlihat karyawan...'),
+                    _labeledTextArea(
+                        label: 'Catatan Internal (opsional)',
+                        controller: _internalNoteCtrl,
+                        hint:
+                            'Catatan khusus HR/Admin, tidak terlihat karyawan...'),
                     const SizedBox(height: 16),
                     InkWell(
                       onTap: () => setState(() => _isUrgent = !_isUrgent),
@@ -168,17 +214,26 @@ class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
                         children: [
                           Checkbox(
                             value: _isUrgent,
-                            onChanged: (v) => setState(() => _isUrgent = v ?? false),
+                            onChanged: (v) =>
+                                setState(() => _isUrgent = v ?? false),
                             activeColor: AppColors.rejected,
-                            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            materialTapTargetSize:
+                                MaterialTapTargetSize.shrinkWrap,
                           ),
                           const SizedBox(width: 4),
-                          Text('Tandai sebagai mendesak', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.textSub)),
+                          Text('Tandai sebagai mendesak',
+                              style: TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600,
+                                  color: AppColors.textSub)),
                         ],
                       ),
                     ),
                     const SizedBox(height: 20),
-                    AppButton(label: 'Ajukan untuk ${m.name.split(' ').first}', variant: AppButtonVariant.green, onPressed: _handleSubmit),
+                    AppButton(
+                        label: 'Ajukan untuk ${m.name.split(' ').first}',
+                        variant: AppButtonVariant.green,
+                        onPressed: _handleSubmit),
                   ],
                 ),
               ),
@@ -196,25 +251,41 @@ class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
             width: 42,
             height: 42,
             alignment: Alignment.center,
-            decoration: BoxDecoration(color: AppColors.card, shape: BoxShape.circle),
-            child: Text(m.name.trim()[0].toUpperCase(), style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: AppColors.primaryMidText)),
+            decoration:
+                BoxDecoration(color: AppColors.card, shape: BoxShape.circle),
+            child: Text(m.name.trim()[0].toUpperCase(),
+                style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.primaryMidText)),
           ),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(m.name, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: AppColors.text)),
+                Text(m.name,
+                    style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.text)),
                 const SizedBox(height: 2),
-                Text('${m.position} · ${m.department}', style: TextStyle(fontSize: 11, color: AppColors.textSub)),
+                Text('${m.position} · ${m.department}',
+                    style: TextStyle(fontSize: 11, color: AppColors.textSub)),
               ],
             ),
           ),
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('${m.leaveRemaining.toStringAsFixed(m.leaveRemaining.truncateToDouble() == m.leaveRemaining ? 0 : 1)} hari', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: AppColors.primaryMidText)),
-              Text('sisa dr ${m.leavePlafond.toStringAsFixed(0)} plafond', style: TextStyle(fontSize: 9.5, color: AppColors.textMuted)),
+              Text(
+                  '${m.leaveRemaining.toStringAsFixed(m.leaveRemaining.truncateToDouble() == m.leaveRemaining ? 0 : 1)} hari',
+                  style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.primaryMidText)),
+              Text('sisa dr ${m.leavePlafond.toStringAsFixed(0)} plafond',
+                  style: TextStyle(fontSize: 9.5, color: AppColors.textMuted)),
             ],
           ),
         ],
@@ -222,7 +293,10 @@ class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
     );
   }
 
-  Widget _labeledTextArea({required String label, required TextEditingController controller, required String hint}) {
+  Widget _labeledTextArea(
+      {required String label,
+      required TextEditingController controller,
+      required String hint}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -238,9 +312,16 @@ class _AjukanUntukKaryawanScreenState extends State<AjukanUntukKaryawanScreen> {
             filled: true,
             fillColor: AppColors.card,
             contentPadding: const EdgeInsets.all(12),
-            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: AppColors.border, width: 1.5)),
-            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: AppColors.border, width: 1.5)),
-            focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: AppColors.primaryMidText, width: 1.5)),
+            border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: AppColors.border, width: 1.5)),
+            enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: AppColors.border, width: 1.5)),
+            focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(10),
+                borderSide:
+                    BorderSide(color: AppColors.primaryMidText, width: 1.5)),
           ),
         ),
       ],

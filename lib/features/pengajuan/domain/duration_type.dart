@@ -1,4 +1,4 @@
-/// pilihan durasi pada form Ajukan (Izin & Lembur)
+/// pilihan durasi pada form Ajukan
 enum DurationType { full, half }
 
 extension DurationTypeX on DurationType {

@@ -13,7 +13,6 @@ import 'leave_type.dart';
 class LeaveRequestDraft {
   const LeaveRequestDraft({
     required this.leaveType,
-    this.izinCategory,
     this.durationType = DurationType.full,
     this.startDate,
     this.endDate,
@@ -26,7 +25,6 @@ class LeaveRequestDraft {
   });
 
   final LeaveType leaveType;
-  final LeaveCategory? izinCategory;
   final DurationType durationType;
   final DateTime? startDate;
   final DateTime? endDate;

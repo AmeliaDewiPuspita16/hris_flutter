@@ -39,24 +39,41 @@ import 'hris_menu_item.dart';
 /// 19. Department work schedule/shift (Admin Dep, superior, HOD)
 ///     → dept_schedule (belum siap)
 ///
-/// Cuti/izin (nomor 4–12) digabung jadi satu layar [leave_request]
+/// Cuti (nomor 4–6 dan 8–12) digabung jadi satu layar [leave_request]
 /// (Summary/Submit/Status) karena satu alur yang sama; jenisnya (Annual
-/// Leave, Permission, Medical Check, Off in Lieu) dibedakan di dalam layar
-/// itu lewat `LeaveType`, bukan di menu.
+/// Leave, Medical Check, Off in Lieu) dibedakan di dalam layar itu lewat
+/// `LeaveType`, bukan di menu.
+///
+/// Leave permission (7) punya menu dan layar sendiri, [leave_permission];
+/// di HRIS ia menu terpisah dari Leave Request.
 ///
 /// Overtime (13–14) punya layar sendiri, [overtime_request], dengan pola tab
-/// yang sama (Summary/Submit/Status). Sumber datanya beda: realisasi lembur
-/// dari absensi (`GET .../hris/overtime`), bukan data cuti.
+/// yang sama (Summary/Submit/Status). Sumber datanya beda: Summary dihitung
+/// dari pengajuan lembur yang sudah disetujui (`GET .../hris/overtime`),
+/// bukan dari data cuti dan bukan dari absensi. Menunya hanya tampil untuk
+/// non-executive (`is_exe` = false di respons login).
 class HrisMenuConfig {
   HrisMenuConfig._();
 
-  // SEMENTARA: aturan visibilitas masih berbasis enum Role yang dipatok di
-  // AuthGate. Ganti ke kemampuan dari AuthUser.roles setelah pemetaan role
-  // dari backend diputuskan (siapa "superior", "Admin Dep", "Executive").
+  // SEMENTARA: aturan visibilitas berbasis enum Role hanya dipakai sebagai
+  // cadangan bila belum ada sesi (`c.user == null`). Selama sesi ada, aturan
+  // memakai AuthUser (role dan `is_exe` dari backend). Role di AuthGate masih
+  // dipatok, jadi aturan yang hanya memeriksa `c.role` akan salah untuk semua
+  // user.
   static bool _isHod(HrisMenuContext c) => c.role == Role.hod;
 
-  static bool _isHodOrAdmin(HrisMenuContext c) =>
-      c.role == Role.hod || c.role == Role.admin;
+  /// HOD atau admin. Dengan sesi: dari role backend (`hod`, `admin`). Tanpa
+  /// sesi: dari enum Role cadangan.
+  static bool _isHodOrAdmin(HrisMenuContext c) {
+    final user = c.user;
+    if (user != null) return user.isHod || user.hasRole('admin');
+    return c.role == Role.hod || c.role == Role.admin;
+  }
+
+  /// Overtime Request hanya untuk non-executive (lihat
+  /// `AuthUser.canUseOvertime`). Tanpa sesi, item tetap tampil.
+  static bool _canUseOvertime(HrisMenuContext c) =>
+      c.user?.canUseOvertime ?? true;
 
   /// Menyembunyikan item sepenuhnya (beda dari `isReady: false` yang tetap
   /// tampil redup berlabel "Soon"). Dipakai untuk fitur yang belum akan
@@ -69,6 +86,7 @@ class HrisMenuConfig {
     required VoidCallback onAttendance,
     required VoidCallback onLeaveRequest,
     required VoidCallback onOvertimeRequest,
+    required VoidCallback onLeavePermission,
     required VoidCallback onEmployeeInfo,
     required VoidCallback onPayslip,
     required VoidCallback onManageTeam,
@@ -125,12 +143,6 @@ class HrisMenuConfig {
           // Ganti ke `_isHodOrAdmin` kalau nanti dibuat versi lihat-saja.
           isVisible: _hidden,
         ),
-
-        // ── Leave & Time Off ───────────────────────────────────────────
-        // Satu pintu untuk Annual Leave, Permission, Medical Check, dan
-        // Off in Lieu — jenisnya dibedakan di dalam layar, bukan di menu.
-        // Overtime punya pintu sendiri (overtime_request). Lihat catatan di
-        // komentar kelas.
         HrisMenuItem(
           id: 'leave_request',
           label: 'Leave Request',
@@ -139,8 +151,15 @@ class HrisMenuConfig {
           color: AppColors.accent,
           background: AppColors.accentBg,
           onTap: onLeaveRequest,
-          // Belum terhubung API.
-          // isReady: false,
+        ),
+        HrisMenuItem(
+          id: 'leave_permission',
+          label: 'Leave\nPermission',
+          icon: Icons.assignment_late_outlined,
+          group: HrisMenuGroup.leave,
+          color: AppColors.orange,
+          background: AppColors.orangeBg,
+          onTap: onLeavePermission,
         ),
         HrisMenuItem(
           id: 'approvals',
@@ -166,7 +185,6 @@ class HrisMenuConfig {
           color: AppColors.violet,
           background: AppColors.violetBg,
           onTap: onOvertimeRequest,
-          // API vendor masih error; aktifkan lagi setelah diperbaiki.
           isReady: true,
           // Hanya untuk Non-Executive: disembunyikan bila login mengirim
           // `is_exe: true`. Server tetap penentu terakhir.
@@ -206,10 +224,9 @@ class HrisMenuConfig {
           onTap: onManageTeam,
           // Belum terhubung API (masih data contoh).
           isReady: false,
-          // SEMENTARA: tanpa gerbang role dulu, karena role di AuthGate masih
-          // dipatok (Role.hrPublisher) sehingga item ini selalu tersembunyi.
-          // Kembalikan ke `isVisible: _isHodOrAdmin` setelah pemetaan role
-          // dari API diputuskan.
+          // SEMENTARA: tanpa gerbang role dulu. Kembalikan ke
+          // `isVisible: _isHodOrAdmin` setelah layarnya terhubung API;
+          // `_isHodOrAdmin` sekarang sudah memakai role backend.
         ),
       ];
 }

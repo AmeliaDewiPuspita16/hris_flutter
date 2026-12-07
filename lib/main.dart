@@ -37,6 +37,7 @@ import 'features/menu_portal/onlineapps/inventory_app/stock_opname/data/inventor
 import 'features/menu_portal/onlineapps/meter_reading/data/meter_reading_repository.dart';
 import 'features/notifikasi/data/device_token_repository.dart';
 import 'features/notifikasi/data/notification_inbox_repository.dart';
+import 'features/leave_permission/data/leave_permission_repository.dart';
 import 'features/overtime_request/data/overtime_repository.dart';
 import 'features/pengajuan/data/pengajuan_repository.dart';
 import 'features/profil/data/profil_repository.dart';
@@ -101,6 +102,8 @@ Future<void> main() async {
       absensiRepository: AbsensiRepository(apiClient: apiClient),
       pengajuanRepository: PengajuanRepository(apiClient: apiClient),
       overtimeRepository: OvertimeRepository(apiClient: apiClient),
+      // Data contoh di memori; beri apiClient setelah API-nya siap.
+      leavePermissionRepository: LeavePermissionRepository(),
       approvalsWaitingRepository:
           ApprovalsWaitingRepository(apiClient: apiClient),
       leaveApprovalRepository: LeaveApprovalRepository(apiClient: apiClient),
@@ -142,6 +145,7 @@ class MyApp extends StatelessWidget {
     AbsensiRepository? absensiRepository,
     PengajuanRepository? pengajuanRepository,
     OvertimeRepository? overtimeRepository,
+    LeavePermissionRepository? leavePermissionRepository,
     ApprovalsWaitingRepository? approvalsWaitingRepository,
     LeaveApprovalRepository? leaveApprovalRepository,
     NotificationInboxRepository? notificationInboxRepository,
@@ -176,6 +180,8 @@ class MyApp extends StatelessWidget {
             pengajuanRepository ?? PengajuanRepository(apiClient: ApiClient()),
         overtimeRepository =
             overtimeRepository ?? OvertimeRepository(apiClient: ApiClient()),
+        leavePermissionRepository =
+            leavePermissionRepository ?? LeavePermissionRepository(),
         approvalsWaitingRepository = approvalsWaitingRepository ??
             ApprovalsWaitingRepository(apiClient: ApiClient()),
         leaveApprovalRepository = leaveApprovalRepository ??
@@ -209,6 +215,7 @@ class MyApp extends StatelessWidget {
   final AbsensiRepository absensiRepository;
   final PengajuanRepository pengajuanRepository;
   final OvertimeRepository overtimeRepository;
+  final LeavePermissionRepository leavePermissionRepository;
   final ApprovalsWaitingRepository approvalsWaitingRepository;
   final LeaveApprovalRepository leaveApprovalRepository;
   final NotificationInboxRepository notificationInboxRepository;
@@ -240,6 +247,7 @@ class MyApp extends StatelessWidget {
         RepositoryProvider.value(value: absensiRepository),
         RepositoryProvider.value(value: pengajuanRepository),
         RepositoryProvider.value(value: overtimeRepository),
+        RepositoryProvider.value(value: leavePermissionRepository),
         RepositoryProvider.value(value: approvalsWaitingRepository),
         RepositoryProvider.value(value: leaveApprovalRepository),
         RepositoryProvider.value(value: notificationInboxRepository),

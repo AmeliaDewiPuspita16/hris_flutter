@@ -2,7 +2,7 @@ import '../../../domain/leave_balance.dart';
 
 enum LeaveBalanceStatus { initial, loading, success, failure }
 
-/// Keadaan saldo cuti/izin/lembur (tab Ringkasan).
+/// Keadaan saldo cuti/lembur (tab Ringkasan).
 class LeaveBalanceState {
   const LeaveBalanceState({
     this.status = LeaveBalanceStatus.initial,
