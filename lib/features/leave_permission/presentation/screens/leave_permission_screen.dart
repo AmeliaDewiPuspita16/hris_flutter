@@ -10,22 +10,23 @@ import '../../domain/leave_permission_submission.dart';
 import '../bloc/requests/leave_permission_requests_bloc.dart';
 import '../bloc/requests/leave_permission_requests_event.dart';
 import '../widgets/leave_permission_status_tab.dart';
+import '../widgets/leave_permission_summary_tab.dart';
 import '../widgets/leave_permission_submit_tab.dart';
 import 'leave_permission_edit_screen.dart';
 
-enum _PermissionTab { submit, status }
+enum _PermissionTab { summary, submit, status }
 
 /// Leave Permission — menu terpisah dari Leave Request, dengan pola layar yang
-/// sama dengan Overtime Request: header hijau dengan tab Submit / Status.
+/// sama dengan Overtime Request: header hijau dengan tab Summary / Submit /
+/// Status.
 ///
-/// Tidak ada tab Summary karena Leave Permission tidak punya jatah (saldo)
-/// seperti cuti.
-///
+/// - Summary: rekap pemakaian per bulan (Leave Permission tidak punya saldo
+///   seperti cuti, jadi isinya rekap, bukan sisa jatah).
 /// - Submit: form pengajuan.
 /// - Status: riwayat pengajuan; draft bisa diedit dan diajukan.
 ///
-/// Tab Status memakai [LeavePermissionRequestsBloc], tab Submit langsung ke
-/// repository.
+/// Tab Summary dan Status memakai [LeavePermissionRequestsBloc], tab Submit
+/// langsung ke repository.
 class LeavePermissionScreen extends StatefulWidget {
   const LeavePermissionScreen({
     super.key,
@@ -43,7 +44,7 @@ class LeavePermissionScreen extends StatefulWidget {
 }
 
 class _LeavePermissionScreenState extends State<LeavePermissionScreen> {
-  _PermissionTab _tab = _PermissionTab.submit;
+  _PermissionTab _tab = _PermissionTab.summary;
 
   late final LeavePermissionRepository _repository =
       widget.repository ?? context.read<LeavePermissionRepository>();
@@ -174,6 +175,8 @@ class _LeavePermissionScreenState extends State<LeavePermissionScreen> {
                   _buildHeader(),
                   Expanded(
                     child: switch (_tab) {
+                      _PermissionTab.summary =>
+                        const LeavePermissionSummaryTab(),
                       _PermissionTab.submit =>
                         LeavePermissionSubmitTab(onSubmit: _handleSubmit),
                       _PermissionTab.status => LeavePermissionStatusTab(
@@ -252,6 +255,8 @@ class _LeavePermissionScreenState extends State<LeavePermissionScreen> {
             ),
             child: Row(
               children: [
+                tabButton(
+                    _PermissionTab.summary, 'Summary', Icons.pie_chart_outline),
                 tabButton(_PermissionTab.submit, 'Submit', Icons.edit_outlined),
                 tabButton(_PermissionTab.status, 'Status',
                     Icons.calendar_month_outlined),
