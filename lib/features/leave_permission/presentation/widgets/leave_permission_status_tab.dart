@@ -13,6 +13,7 @@ import '../../domain/leave_permission_format.dart';
 import '../bloc/requests/leave_permission_requests_bloc.dart';
 import '../bloc/requests/leave_permission_requests_event.dart';
 import '../bloc/requests/leave_permission_requests_state.dart';
+import 'leave_permission_confirm_dialog.dart';
 
 /// Filter status, sama dengan tab Status Overtime Request. Draft dikenali
 /// lewat [LeavePermissionEntry.canEdit].
@@ -181,24 +182,10 @@ class _RequestCardState extends State<_RequestCard> {
   Future<void> _release() async {
     if (_releasing) return;
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Submit leave permission?'),
-        content: const Text(
-          'The request will be sent for approval and can no longer be edited.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Submit'),
-          ),
-        ],
-      ),
+    final confirmed = await showLeavePermissionConfirmDialog(
+      context,
+      category: _entry.category,
+      detail: _detailText,
     );
     if (confirmed != true || !mounted) return;
 
