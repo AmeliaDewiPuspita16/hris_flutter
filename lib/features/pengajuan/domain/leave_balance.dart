@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Ringkasan saldo satu jenis cuti/izin/lembur untuk pegawai yang login.
+/// Ringkasan saldo satu jenis cuti/lembur untuk pegawai yang login.
 ///
 /// Untuk sementara datanya statis — lihat
 /// `PengajuanRepository.fetchBalances`. Nanti kalau endpoint saldo HRIS

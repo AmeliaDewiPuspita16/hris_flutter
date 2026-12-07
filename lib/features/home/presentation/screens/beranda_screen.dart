@@ -46,6 +46,7 @@ import '../widgets/approval_summary_banner.dart';
 import '../../../pengajuan/data/pengajuan_repository.dart';
 import '../../../pengajuan/domain/leave_history_entry.dart';
 import '../../../pengajuan/presentation/screens/pengajuan_screen.dart';
+import '../../../leave_permission/presentation/screens/leave_permission_screen.dart';
 import '../../../overtime_request/presentation/screens/overtime_request_screen.dart';
 import '../../../profil/presentation/screens/profil_screen.dart';
 import '../../../gaji/presentation/screens/gaji_screen.dart';
@@ -332,11 +333,15 @@ class _BerandaScreenState extends State<BerandaScreen> {
     );
   }
 
-  /// Leave Request / Pengajuan — dibuka lewat push dari menu HRIS atau
-  /// "See all" di saldo Beranda.
   void _openLeaveRequest() {
     Navigator.of(context).push(
       MaterialPageRoute(builder: (_) => PengajuanScreen(role: _role)),
+    );
+  }
+
+  void _openLeavePermission() {
+    Navigator.of(context).push(
+      MaterialPageRoute(builder: (_) => const LeavePermissionScreen()),
     );
   }
 
@@ -875,6 +880,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
         onAttendance: _openAttendance,
         onLeaveRequest: _openLeaveRequest,
         onOvertimeRequest: _openOvertimeRequest,
+        onLeavePermission: _openLeavePermission,
         onEmployeeInfo: () => _openTab(MainTab.profile),
         onPayslip: _openPayslip,
         onManageTeam: _openKelolaTim,

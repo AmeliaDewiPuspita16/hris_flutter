@@ -23,7 +23,8 @@ import 'duration_type_selector.dart';
 import 'reason_field.dart';
 import 'upload_field.dart';
 
-/// Tab "Ajukan" — form pengajuan cuti/izin/lembur/cek kesehatan.
+/// Tab "Ajukan" — form pengajuan cuti (Annual Leave, Off in Lieu, Medical
+/// Check).
 ///
 /// Field yang tampil dinamis mengikuti [LeaveType] terpilih (lihat
 /// [_buildDynamicFields]). Submit memanggil
@@ -71,7 +72,6 @@ class _AjukanTabState extends State<AjukanTab> {
   static const _formTypes = {
     LeaveType.cutiTahunan,
     // LeaveType.cutiPengganti, // Off in Lieu (FeatureFlags.leaveSubmitOil)
-    // LeaveType.izin, // Permission (FeatureFlags.leaveSubmitPermission)
     // LeaveType.cekKesehatan, // Medical Check (FeatureFlags.leaveSubmitMedicalCheck)
   };
 
@@ -88,7 +88,6 @@ class _AjukanTabState extends State<AjukanTab> {
   }
 
   late LeaveType _leaveType = _typeOptions.first;
-  LeaveCategory _izinCategory = LeaveCategory.mcSakit;
   DurationType _durationType = DurationType.full;
 
   final _reasonCtrl = TextEditingController();
@@ -124,7 +123,6 @@ class _AjukanTabState extends State<AjukanTab> {
         widget.editingEntry != null || options.contains(draft.leaveType)
             ? draft.leaveType
             : options.first;
-    _izinCategory = draft.izinCategory ?? _izinCategory;
     _durationType = draft.durationType;
     _startDate = draft.startDate;
     _endDate = draft.endDate;
@@ -204,7 +202,6 @@ class _AjukanTabState extends State<AjukanTab> {
 
     final draft = LeaveRequestDraft(
       leaveType: _leaveType,
-      izinCategory: _leaveType == LeaveType.izin ? _izinCategory : null,
       durationType: _durationType,
       startDate: _startDate,
       endDate: _endDate,
@@ -305,7 +302,7 @@ class _AjukanTabState extends State<AjukanTab> {
                         options.map((o) => (value: o, label: o.label)).toList(),
                     onChanged: (value) => setState(() {
                       _leaveType = value;
-                      // Durasi dipakai Annual Leave & Permission; jangan
+                      // Durasi dipakai Annual Leave; jangan
                       // terbawa dari jenis sebelumnya.
                       _durationType = DurationType.full;
                       _submitError = null;
@@ -471,40 +468,10 @@ class _AjukanTabState extends State<AjukanTab> {
         ];
 
       case LeaveType.izin:
-        return [
-          AppDropdown<LeaveCategory>(
-            label: 'Permission Category',
-            value: _izinCategory,
-            required: true,
-            items: LeaveCategoryX.all
-                .map((c) => (value: c, label: c.label))
-                .toList(),
-            onChanged: (value) => setState(() => _izinCategory = value),
-          ),
-          const SizedBox(height: 16),
-          AppDateField(
-            label: 'Permission Date',
-            value: _date,
-            required: true,
-            onChanged: (date) => setState(() => _date = date),
-          ),
-          const SizedBox(height: 16),
-          DurationTypeSelector(
-            value: _durationType,
-            onChanged: _onDurationChanged,
-          ),
-          if (_durationType != DurationType.full) ...[
-            const SizedBox(height: 16),
-            _timeRangeRow(startLabel: 'Start', endLabel: 'End'),
-          ],
-          const SizedBox(height: 16),
-          ReasonField(
-              controller: _reasonCtrl, hint: 'Example: Medical needs...'),
-        ];
-
       case LeaveType.lembur:
-        // Overtime punya layar sendiri (overtime_request), tidak diajukan dari
-        // sini; jenis ini tidak ada di dropdown (lihat LeaveTypeX.optionsFor).
+        // Permission (leave_permission) dan Overtime (overtime_request) punya
+        // layar sendiri, tidak diajukan dari sini; keduanya tidak ada di
+        // dropdown (lihat _formTypes).
         return const [];
 
       case LeaveType.cekKesehatan:

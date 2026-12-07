@@ -18,11 +18,21 @@ import '../bloc/history/leave_history_state.dart';
 import 'leave_detail_sheet.dart';
 
 const _monthNames = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
 ];
 
-/// Tab "Ringkasan" — saldo tiap jenis cuti/izin/lembur, lalu snapshot
+/// Tab "Ringkasan" — saldo tiap jenis cuti/lembur, lalu snapshot
 /// pengajuan per bulan (default bulan berjalan, bisa digeser ke bulan lain).
 ///
 /// Sengaja dibedakan dari tab Status: tab ini nampilkan riwayat satu bulan
@@ -42,7 +52,8 @@ class RingkasanTab extends StatefulWidget {
 }
 
 class _RingkasanTabState extends State<RingkasanTab> {
-  late DateTime _selectedMonth = DateTime(DateTime.now().year, DateTime.now().month);
+  late DateTime _selectedMonth =
+      DateTime(DateTime.now().year, DateTime.now().month);
 
   bool get _isCurrentMonth {
     final now = DateTime.now();
@@ -50,7 +61,8 @@ class _RingkasanTabState extends State<RingkasanTab> {
   }
 
   void _shiftMonth(int delta) {
-    setState(() => _selectedMonth = DateTime(_selectedMonth.year, _selectedMonth.month + delta));
+    setState(() => _selectedMonth =
+        DateTime(_selectedMonth.year, _selectedMonth.month + delta));
   }
 
   @override
@@ -68,13 +80,17 @@ class _RingkasanTabState extends State<RingkasanTab> {
               Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _MonthArrow(icon: Icons.chevron_left, onTap: () => _shiftMonth(-1)),
+                  _MonthArrow(
+                      icon: Icons.chevron_left, onTap: () => _shiftMonth(-1)),
                   SizedBox(
                     width: 118,
                     child: Text(
                       '${_monthNames[_selectedMonth.month - 1]} ${_selectedMonth.year}',
                       textAlign: TextAlign.center,
-                      style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.text),
+                      style: TextStyle(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w700,
+                          color: AppColors.text),
                     ),
                   ),
                   _MonthArrow(
@@ -91,10 +107,14 @@ class _RingkasanTabState extends State<RingkasanTab> {
                     children: [
                       Text(
                         'See All',
-                        style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primaryText),
+                        style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primaryText),
                       ),
                       SizedBox(width: 2),
-                      Icon(Icons.arrow_forward, size: 14, color: AppColors.primaryText),
+                      Icon(Icons.arrow_forward,
+                          size: 14, color: AppColors.primaryText),
                     ],
                   ),
                 ),
@@ -122,7 +142,8 @@ class _MonthArrow extends StatelessWidget {
       borderRadius: BorderRadius.circular(20),
       child: Padding(
         padding: const EdgeInsets.all(4),
-        child: Icon(icon, size: 20, color: enabled ? AppColors.text : AppColors.border),
+        child: Icon(icon,
+            size: 20, color: enabled ? AppColors.text : AppColors.border),
       ),
     );
   }
@@ -143,11 +164,13 @@ class _BalanceSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocBuilder<LeaveBalanceBloc, LeaveBalanceState>(
       builder: (context, state) {
-        if (state.status == LeaveBalanceStatus.loading && state.balances.isEmpty) {
+        if (state.status == LeaveBalanceStatus.loading &&
+            state.balances.isEmpty) {
           return const _BalanceSkeleton();
         }
 
-        if (state.status == LeaveBalanceStatus.failure && state.balances.isEmpty) {
+        if (state.status == LeaveBalanceStatus.failure &&
+            state.balances.isEmpty) {
           return Center(
             child: Text(
               state.errorMessage ?? 'Failed to load balance.',
@@ -160,8 +183,10 @@ class _BalanceSummaryCard extends StatelessWidget {
         // di layar sempit/pendek. Isi sel ikut membesar kalau font sistem
         // diperbesar, jadi tingginya di-scale dengan faktor yang sama
         // (dibatasi agar tidak terlalu raksasa).
-        final textScale = MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.4);
-        final cellHeight = _cellVerticalPadding + _cellContentHeight * textScale;
+        final textScale =
+            MediaQuery.textScalerOf(context).scale(1.0).clamp(1.0, 1.4);
+        final cellHeight =
+            _cellVerticalPadding + _cellContentHeight * textScale;
 
         return Container(
           padding: const EdgeInsets.all(14),
@@ -175,11 +200,15 @@ class _BalanceSummaryCard extends StatelessWidget {
             children: [
               Row(
                 children: [
-                  Icon(Icons.spa_outlined, color: AppColors.primaryText, size: 16),
+                  Icon(Icons.spa_outlined,
+                      color: AppColors.primaryText, size: 16),
                   const SizedBox(width: 6),
                   Text(
                     'Leave Balance',
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: AppColors.text),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.text),
                   ),
                   const Spacer(),
                   // Data saldo masih dummy: redup + "Soon" sampai API saldo ada
@@ -190,7 +219,8 @@ class _BalanceSummaryCard extends StatelessWidget {
                   else
                     Text(
                       'As of ${DateFormatter.shortDateID(DateTime.now())}',
-                      style: TextStyle(fontSize: 10, color: AppColors.textMuted),
+                      style:
+                          TextStyle(fontSize: 10, color: AppColors.textMuted),
                     ),
                 ],
               ),
@@ -209,7 +239,8 @@ class _BalanceSummaryCard extends StatelessWidget {
                       crossAxisSpacing: 6,
                       mainAxisExtent: cellHeight,
                     ),
-                    itemBuilder: (context, index) => _BalanceCell(balance: state.balances[index]),
+                    itemBuilder: (context, index) =>
+                        _BalanceCell(balance: state.balances[index]),
                   ),
                 ),
               ),
@@ -271,7 +302,10 @@ class _BalanceCell extends StatelessWidget {
                   balance.label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                  style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted),
                 ),
                 const SizedBox(height: 2),
                 // Angka besar, satuan kecil di sampingnya — hierarki jelas
@@ -279,11 +313,17 @@ class _BalanceCell extends StatelessWidget {
                 Text.rich(
                   TextSpan(
                     text: '${balance.remaining}',
-                    style: TextStyle(fontSize: 22, fontWeight: FontWeight.w800, color: AppColors.text),
+                    style: TextStyle(
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800,
+                        color: AppColors.text),
                     children: [
                       TextSpan(
                         text: ' ${balance.unit}',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                        style: TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.textMuted),
                       ),
                     ],
                   ),
@@ -328,7 +368,9 @@ class _RecentSummaryList extends StatelessWidget {
         }
 
         final itemsInMonth = state.items
-            .where((item) => item.requestDate.year == month.year && item.requestDate.month == month.month)
+            .where((item) =>
+                item.requestDate.year == month.year &&
+                item.requestDate.month == month.month)
             .toList();
 
         if (itemsInMonth.isEmpty) {
@@ -336,11 +378,15 @@ class _RecentSummaryList extends StatelessWidget {
             padding: const EdgeInsets.symmetric(vertical: 28),
             child: Column(
               children: [
-                Icon(Icons.event_busy_outlined, size: 28, color: AppColors.textMuted),
+                Icon(Icons.event_busy_outlined,
+                    size: 28, color: AppColors.textMuted),
                 SizedBox(height: 8),
                 Text(
                   'No leave activity this month',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.textMuted),
+                  style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted),
                 ),
               ],
             ),
@@ -384,7 +430,10 @@ class _RecentSummaryRow extends StatelessWidget {
                 children: [
                   Text(
                     entry.date,
-                    style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.text),
+                    style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.text),
                   ),
                   const SizedBox(height: 2),
                   Text(

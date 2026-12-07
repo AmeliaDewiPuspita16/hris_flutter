@@ -7,7 +7,7 @@ import '../../../domain/leave_type.dart';
 import 'leave_balance_event.dart';
 import 'leave_balance_state.dart';
 
-/// Memuat saldo cuti/izin/lembur untuk tab Ringkasan.
+/// Memuat saldo cuti/lembur untuk tab Ringkasan.
 class LeaveBalanceBloc extends Bloc<LeaveBalanceEvent, LeaveBalanceState> {
   LeaveBalanceBloc({
     required PengajuanRepository repository,
@@ -41,7 +41,7 @@ class LeaveBalanceBloc extends Bloc<LeaveBalanceEvent, LeaveBalanceState> {
         balances: balances,
       ));
     } catch (e, stack) {
-      AppLogger.error('Saldo cuti/izin gagal dimuat', e, stack);
+      AppLogger.error('Saldo cuti/lembur gagal dimuat', e, stack);
 
       emit(state.copyWith(
         status: LeaveBalanceStatus.failure,

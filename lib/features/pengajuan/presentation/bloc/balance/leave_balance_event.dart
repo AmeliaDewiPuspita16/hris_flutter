@@ -1,4 +1,4 @@
-/// Hal-hal yang bisa terjadi pada saldo cuti/izin/lembur (tab Ringkasan).
+/// Hal-hal yang bisa terjadi pada saldo cuti/lembur (tab Ringkasan).
 sealed class LeaveBalanceEvent {
   const LeaveBalanceEvent();
 }
