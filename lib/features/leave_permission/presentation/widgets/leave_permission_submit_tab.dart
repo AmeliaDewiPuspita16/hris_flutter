@@ -6,7 +6,6 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/widgets/app_card.dart';
 import '../../../../core/widgets/app_date_field.dart';
 import '../../../../core/widgets/app_date_range_field.dart';
-import '../../../../core/widgets/app_dropdown.dart';
 import '../../../../core/widgets/app_text_field.dart';
 import '../../../../core/widgets/app_time_field.dart';
 import '../../../pengajuan/domain/duration_type.dart';
@@ -15,6 +14,7 @@ import '../../domain/leave_category.dart';
 import '../../domain/leave_permission_entry.dart';
 import '../../domain/leave_permission_format.dart';
 import '../../domain/leave_permission_submission.dart';
+import 'leave_category_picker.dart';
 
 /// Tab "Submit" — form Leave Permission, padanan form "Leave Permission" di
 /// HRIS Web: kategori, durasi, tanggal, dan deskripsi.
@@ -62,7 +62,9 @@ class LeavePermissionSubmitTab extends StatefulWidget {
 class _LeavePermissionSubmitTabState extends State<LeavePermissionSubmitTab> {
   final _descriptionCtrl = TextEditingController();
 
-  LeaveCategory _category = LeaveCategory.values.first;
+  /// Null sampai pengguna memilih sendiri, supaya tidak ada kategori yang
+  /// terpilih diam-diam (dulu otomatis "Cuti Haji").
+  LeaveCategory? _category;
   DurationType _durationType = DurationType.full;
   DateTime? _startDate;
   DateTime? _endDate;
@@ -70,6 +72,10 @@ class _LeavePermissionSubmitTabState extends State<LeavePermissionSubmitTab> {
   TimeOfDay? _startTime;
   TimeOfDay? _endTime;
   String? _error;
+
+  /// Jadi true setelah pengguna pernah menekan Submit/Save; sejak itu isian
+  /// yang belum lengkap diberi tanda merah di bawah field-nya.
+  bool _submitted = false;
 
   /// Aksi yang sedang berjalan; null bila tidak ada. Selama terisi, kedua
   /// tombol tidak menerima ketukan baru.
@@ -110,15 +116,20 @@ class _LeavePermissionSubmitTabState extends State<LeavePermissionSubmitTab> {
   Future<void> _save(LeavePermissionSaveMode mode) async {
     if (_saving != null) return;
 
+    FocusScope.of(context).unfocus();
+
     final description = _descriptionCtrl.text.trim();
+    final category = _category;
     final LeavePermissionSubmission submission;
+
+    setState(() => _submitted = true);
 
     if (_isHour) {
       final date = _leaveDate;
       final from = _startTime;
       final to = _endTime;
 
-      if (date == null || from == null || to == null) {
+      if (category == null || date == null || from == null || to == null) {
         setState(() => _error = 'Please complete all required fields.');
         return;
       }
@@ -128,7 +139,7 @@ class _LeavePermissionSubmitTabState extends State<LeavePermissionSubmitTab> {
       }
 
       submission = LeavePermissionSubmission(
-        category: _category,
+        category: category,
         isHour: true,
         startDate: date,
         endDate: date,
@@ -140,13 +151,13 @@ class _LeavePermissionSubmitTabState extends State<LeavePermissionSubmitTab> {
       final start = _startDate;
       final end = _endDate;
 
-      if (start == null || end == null) {
+      if (category == null || start == null || end == null) {
         setState(() => _error = 'Please complete all required fields.');
         return;
       }
 
       submission = LeavePermissionSubmission(
-        category: _category,
+        category: category,
         isHour: false,
         startDate: start,
         endDate: end,
@@ -203,14 +214,15 @@ class _LeavePermissionSubmitTabState extends State<LeavePermissionSubmitTab> {
                 const SizedBox(height: 14),
                 Divider(height: 1, color: AppColors.border),
                 const SizedBox(height: 16),
-                AppDropdown<LeaveCategory>(
-                  label: 'Leave Category',
+                LeaveCategoryPicker(
                   value: _category,
-                  required: true,
-                  items: LeaveCategoryX.all
-                      .map((c) => (value: c, label: c.label))
-                      .toList(),
-                  onChanged: (value) => setState(() => _category = value),
+                  errorText: _submitted && _category == null
+                      ? 'Please select a leave category.'
+                      : null,
+                  onChanged: (value) => setState(() {
+                    _category = value;
+                    _error = null;
+                  }),
                 ),
                 const SizedBox(height: 16),
                 DurationTypeSelector(
@@ -226,8 +238,14 @@ class _LeavePermissionSubmitTabState extends State<LeavePermissionSubmitTab> {
                     label: 'Leave Date',
                     value: _leaveDate,
                     required: true,
-                    onChanged: (value) => setState(() => _leaveDate = value),
+                    onChanged: (value) => setState(() {
+                      _leaveDate = value;
+                      _error = null;
+                    }),
                   ),
+                  _FieldError(
+                      show: _submitted && _leaveDate == null,
+                      message: 'Please choose the leave date.'),
                   const SizedBox(height: 16),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -253,6 +271,11 @@ class _LeavePermissionSubmitTabState extends State<LeavePermissionSubmitTab> {
                       ),
                     ],
                   ),
+                  _FieldError(
+                    show:
+                        _submitted && (_startTime == null || _endTime == null),
+                    message: 'Please set both start and end time.',
+                  ),
                 ] else ...[
                   AppDateRangeField(
                     label: 'Date Range',
@@ -262,7 +285,13 @@ class _LeavePermissionSubmitTabState extends State<LeavePermissionSubmitTab> {
                     onChanged: (from, to) => setState(() {
                       _startDate = from;
                       _endDate = to;
+                      _error = null;
                     }),
+                  ),
+                  _FieldError(
+                    show:
+                        _submitted && (_startDate == null || _endDate == null),
+                    message: 'Please choose the date range.',
                   ),
                   if (start != null && end != null) ...[
                     const SizedBox(height: 12),
@@ -326,6 +355,27 @@ class _LeavePermissionSubmitTabState extends State<LeavePermissionSubmitTab> {
             onTap: () => _save(LeavePermissionSaveMode.draft),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Pesan error kecil di bawah field; tidak memakan ruang saat [show] false.
+class _FieldError extends StatelessWidget {
+  const _FieldError({required this.show, required this.message});
+
+  final bool show;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!show) return const SizedBox.shrink();
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Text(
+        message,
+        style: TextStyle(fontSize: 12, color: AppColors.rejected),
       ),
     );
   }
