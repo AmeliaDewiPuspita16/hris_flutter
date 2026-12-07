@@ -188,7 +188,7 @@ class HrisMenuConfig {
           isReady: true,
           // Hanya untuk Non-Executive: disembunyikan bila login mengirim
           // `is_exe: true`. Server tetap penentu terakhir.
-          isVisible: (c) => !(c.user?.isExe ?? false),
+          isVisible: _canUseOvertime,
         ),
 
         // ── Employee ───────────────────────────────────────────────────
