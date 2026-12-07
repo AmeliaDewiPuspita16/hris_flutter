@@ -20,8 +20,9 @@ enum _ApprovalTab { pending, history }
 
 /// Kategori approval untuk tombol filter. Cuma dua
 /// kelompok (Leave dan Overtime), bukan per jenis cuti — jenis cuti
-/// dibedakan lewat label di kartu.
-enum _ApprovalCategory { leave, overtime }
+/// dibedakan lewat label di kartu. Publik supaya notifikasi bisa membuka
+/// layar ini langsung dengan filter yang sesuai.
+enum LeaveApprovalCategory { leave, overtime }
 
 /// Halaman Approvals untuk HOD: pengajuan bawahan yang menunggu keputusan,
 /// beserta riwayat keputusan yang sudah diambil.
@@ -42,16 +43,23 @@ enum _ApprovalCategory { leave, overtime }
 class LeaveApprovalScreen extends StatelessWidget {
   const LeaveApprovalScreen({
     super.key,
-    required this.repository,
+    this.repository,
     this.onPendingCountChanged,
     this.onDecided,
     this.showBack = true,
+    this.initialCategory,
   });
 
-  /// Wajib diisi pemanggil dan dipakai bersama (dipegang `BerandaScreen`),
-  /// bukan dibuat baru di sini — kalau tidak, keputusan yang diambil di
-  /// layar ini tidak akan terlihat oleh badge di Beranda.
-  final LeaveApprovalRepository repository;
+  /// Harus instance yang dipakai bersama (dipegang `BerandaScreen`), bukan
+  /// dibuat baru — kalau tidak, keputusan yang diambil di layar ini tidak
+  /// akan terlihat oleh badge di Beranda. Kosong = diambil dari
+  /// [RepositoryProvider] (instance yang sama, disediakan `main.dart`);
+  /// dipakai saat layar dibuka dari tap notifikasi.
+  final LeaveApprovalRepository? repository;
+
+  /// Filter kategori yang langsung aktif saat layar dibuka, mis. Overtime
+  /// saat dibuka dari notifikasi pengajuan lembur. Null = semua.
+  final LeaveApprovalCategory? initialCategory;
 
   /// Dipanggil tiap jumlah pending berubah (setelah dimuat atau setelah ada
   /// keputusan), supaya badge di Beranda ikut bergerak tanpa perlu menunggu
@@ -67,14 +75,15 @@ class LeaveApprovalScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => LeaveApprovalBloc(repository: repository)
+      create: (_) => LeaveApprovalBloc(
+        repository: repository ?? context.read<LeaveApprovalRepository>(),
+      )
         ..add(const LeaveApprovalStarted()),
       // Header hijau sampai ke balik status bar → ikon status bar terang.
       // Diset di sini karena layar ini dibuka lewat push, di luar
       // AnnotatedRegion milik BerandaScreen.
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: const SystemUiOverlayStyle(
-          statusBarColor: Colors.transparent,
           statusBarIconBrightness: Brightness.light,
           statusBarBrightness: Brightness.dark,
         ),
@@ -82,6 +91,7 @@ class LeaveApprovalScreen extends StatelessWidget {
           backgroundColor: AppColors.primary,
           body: _LeaveApprovalView(
             showBack: showBack,
+            initialCategory: initialCategory,
             onPendingCountChanged: onPendingCountChanged,
             onDecided: onDecided,
           ),
@@ -96,9 +106,11 @@ class _LeaveApprovalView extends StatefulWidget {
     required this.showBack,
     this.onPendingCountChanged,
     this.onDecided,
+    this.initialCategory,
   });
 
   final bool showBack;
+  final LeaveApprovalCategory? initialCategory;
   final ValueChanged<int>? onPendingCountChanged;
   final ValueChanged<LeaveApprovalRequest>? onDecided;
 
@@ -110,7 +122,7 @@ class _LeaveApprovalViewState extends State<_LeaveApprovalView> {
   _ApprovalTab _tab = _ApprovalTab.pending;
 
   /// Null = semua kategori.
-  _ApprovalCategory? _category;
+  late LeaveApprovalCategory? _category = widget.initialCategory;
 
   // ── Aksi ───────────────────────────────────────────────────────────
 
@@ -155,12 +167,12 @@ class _LeaveApprovalViewState extends State<_LeaveApprovalView> {
 
   List<LeaveApprovalRequest> _applyFilter(
     List<LeaveApprovalRequest> items,
-    _ApprovalCategory? category,
+    LeaveApprovalCategory? category,
   ) {
     return switch (category) {
       null => items,
-      _ApprovalCategory.leave => items.where((r) => !r.isOvertime).toList(),
-      _ApprovalCategory.overtime => items.where((r) => r.isOvertime).toList(),
+      LeaveApprovalCategory.leave => items.where((r) => !r.isOvertime).toList(),
+      LeaveApprovalCategory.overtime => items.where((r) => r.isOvertime).toList(),
     };
   }
 
@@ -379,7 +391,7 @@ class _LeaveApprovalViewState extends State<_LeaveApprovalView> {
   /// Chip filter kategori: All, Leave, Overtime, masing-masing dengan
   /// jumlah pengajuan di tab yang sedang dibuka ([source]).
   Widget _buildFilterBar(
-    _ApprovalCategory? category,
+    LeaveApprovalCategory? category,
     List<LeaveApprovalRequest> source,
   ) {
     final overtimeCount = source.where((r) => r.isOvertime).length;
@@ -403,8 +415,8 @@ class _LeaveApprovalViewState extends State<_LeaveApprovalView> {
             icon: Icons.event_available_outlined,
             // Sama dengan warna menu Leave Request (bukan hijau primary).
             color: AppColors.accent,
-            active: category == _ApprovalCategory.leave,
-            onTap: () => _toggleCategory(_ApprovalCategory.leave),
+            active: category == LeaveApprovalCategory.leave,
+            onTap: () => _toggleCategory(LeaveApprovalCategory.leave),
           ),
           const SizedBox(width: 8),
           _buildFilterChip(
@@ -412,8 +424,8 @@ class _LeaveApprovalViewState extends State<_LeaveApprovalView> {
             count: overtimeCount,
             icon: Icons.more_time_outlined,
             color: AppColors.violet,
-            active: category == _ApprovalCategory.overtime,
-            onTap: () => _toggleCategory(_ApprovalCategory.overtime),
+            active: category == LeaveApprovalCategory.overtime,
+            onTap: () => _toggleCategory(LeaveApprovalCategory.overtime),
           ),
         ],
       ),
@@ -421,7 +433,7 @@ class _LeaveApprovalViewState extends State<_LeaveApprovalView> {
   }
 
   /// Mengetuk chip yang sedang aktif mengembalikan filter ke All.
-  void _toggleCategory(_ApprovalCategory value) =>
+  void _toggleCategory(LeaveApprovalCategory value) =>
       setState(() => _category = _category == value ? null : value);
 
   /// Chip filter: garis tepi tipis saat tidak aktif; saat aktif berlatar

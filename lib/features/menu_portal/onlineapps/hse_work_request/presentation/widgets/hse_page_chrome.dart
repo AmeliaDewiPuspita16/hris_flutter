@@ -27,7 +27,6 @@ class HsePageBackdrop extends StatelessWidget {
   Widget build(BuildContext context) {
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
         statusBarIconBrightness:
             AppColors.isDark ? Brightness.light : Brightness.dark,
         statusBarBrightness:

@@ -20,9 +20,14 @@ class NotificationLink {
   static const moduleIndentVehicle = 'indent_vehicle';
   static const moduleHsePermit = 'hse_permit';
   static const moduleObservation = 'observation';
+  static const moduleHrisLeave = 'hris_leave';
+  static const moduleHrisOvertime = 'hris_overtime';
 
   /// `it_request` | `eprocurement` | `est_work_order` | `indent_vehicle` |
-  /// `hse_permit` | `observation*`.
+  /// `hse_permit` | `observation*` | `hris_leave` | `hris_overtime`.
+  ///
+  /// Untuk `hris_*`, id-nya GUID HRIS (bukan angka), dikirim backend sebagai
+  /// `hris_id` sehingga [refId] selalu null.
   final String module;
 
   /// Apa yang terjadi, mis. `approval_needed`, `approved`, `new_task`.

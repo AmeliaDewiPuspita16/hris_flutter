@@ -32,7 +32,11 @@ class PengajuanScreen extends StatelessWidget {
     required this.role,
     this.repository,
     this.showBack = true,
+    this.openStatusTab = false,
   });
+
+  /// Langsung buka tab Status, mis. dari notifikasi keputusan HOD.
+  final bool openStatusTab;
 
   final Role role;
 
@@ -66,7 +70,6 @@ class PengajuanScreen extends StatelessWidget {
         // AnnotatedRegion milik BerandaScreen.
         child: AnnotatedRegion<SystemUiOverlayStyle>(
           value: const SystemUiOverlayStyle(
-            statusBarColor: Colors.transparent,
             statusBarIconBrightness: Brightness.light,
             statusBarBrightness: Brightness.dark,
           ),
@@ -75,7 +78,11 @@ class PengajuanScreen extends StatelessWidget {
           // dalam Scaffold milik BerandaScreen.
           child: Scaffold(
             backgroundColor: AppColors.primary,
-            body: _PengajuanView(role: role, showBack: showBack),
+            body: _PengajuanView(
+              role: role,
+              showBack: showBack,
+              openStatusTab: openStatusTab,
+            ),
           ),
         ),
       ),
@@ -84,17 +91,23 @@ class PengajuanScreen extends StatelessWidget {
 }
 
 class _PengajuanView extends StatefulWidget {
-  const _PengajuanView({required this.role, required this.showBack});
+  const _PengajuanView({
+    required this.role,
+    required this.showBack,
+    this.openStatusTab = false,
+  });
 
   final Role role;
   final bool showBack;
+  final bool openStatusTab;
 
   @override
   State<_PengajuanView> createState() => _PengajuanViewState();
 }
 
 class _PengajuanViewState extends State<_PengajuanView> {
-  _SubmitTab _tab = _SubmitTab.ringkasan;
+  late _SubmitTab _tab =
+      widget.openStatusTab ? _SubmitTab.status : _SubmitTab.ringkasan;
 
   @override
   Widget build(BuildContext context) {

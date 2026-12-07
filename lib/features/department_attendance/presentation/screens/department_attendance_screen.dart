@@ -144,7 +144,6 @@ class _DepartmentAttendanceScreenState
     return AnnotatedRegion<SystemUiOverlayStyle>(
       // Header hijau naik sampai ke balik status bar, jadi ikonnya terang.
       value: const SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
         statusBarIconBrightness: Brightness.light,
         statusBarBrightness: Brightness.dark,
       ),

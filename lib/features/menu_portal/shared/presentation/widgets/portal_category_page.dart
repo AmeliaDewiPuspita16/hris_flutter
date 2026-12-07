@@ -56,7 +56,6 @@ class PortalCategoryPage extends StatelessWidget {
       // Header terang, jadi ikon status bar harus gelap — sama dengan
       // `BackHeader`.
       value: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
         statusBarIconBrightness:
             AppColors.isDark ? Brightness.light : Brightness.dark,
         statusBarBrightness:
@@ -159,7 +158,6 @@ class _PortalModulePageState extends State<PortalModulePage> {
 
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
         statusBarIconBrightness:
             AppColors.isDark ? Brightness.light : Brightness.dark,
         statusBarBrightness:

@@ -186,10 +186,9 @@ class HrisMenuConfig {
           background: AppColors.violetBg,
           onTap: onOvertimeRequest,
           isReady: true,
-          // Hanya non-executive (`is_exe` = false dari login); executive
-          // memakai Off in Lieu. Disembunyikan sepenuhnya, bukan redup,
-          // karena ini soal hak akses.
-          isVisible: _canUseOvertime,
+          // Hanya untuk Non-Executive: disembunyikan bila login mengirim
+          // `is_exe: true`. Server tetap penentu terakhir.
+          isVisible: (c) => !(c.user?.isExe ?? false),
         ),
 
         // ── Employee ───────────────────────────────────────────────────

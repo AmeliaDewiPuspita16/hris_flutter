@@ -34,7 +34,6 @@ class BackHeader extends StatelessWidget implements PreferredSizeWidget {
       // memakainya biasanya dibuka dari Beranda yang menyetel ikon terang —
       // tanpa ini, jam dan baterai jadi putih di atas putih.
       value: SystemUiOverlayStyle(
-        statusBarColor: Colors.transparent,
         statusBarIconBrightness:
             AppColors.isDark ? Brightness.light : Brightness.dark,
         statusBarBrightness:
