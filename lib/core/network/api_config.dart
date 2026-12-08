@@ -281,6 +281,11 @@ class ApiConfig {
   static String leaveRequestRelease(String id) =>
       '${leaveRequestDetail(id)}/release';
 
+  /// Riwayat Leave Permission. Untuk HOD/admin isinya satu departemen
+  /// (`meta.scope = department`); `is_mine` menandai milik sendiri.
+  static const String leavePermissions =
+      '/api/portal/apps/hris/leave/permissions';
+
   /// Leave requests of the HOD's department (pending + last 2 years),
   /// with `meta.pending_count`. Role `hod` only.
   static const String leaveApprovals = '/api/portal/apps/hris/leave/approvals';

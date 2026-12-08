@@ -24,6 +24,14 @@ enum LeaveCategory {
 }
 
 extension LeaveCategoryX on LeaveCategory {
+  /// Memetakan teks `category` dari server ke enum; null bila tidak dikenal.
+  static LeaveCategory? fromLabel(Object? label) {
+    for (final category in LeaveCategory.values) {
+      if (category.label == label) return category;
+    }
+    return null;
+  }
+
   /// Kode mengikuti Leave Category pada HRIS Web.
   String get code {
     switch (this) {

@@ -1,34 +1,70 @@
-import 'package:material_ui/material_ui.dart';
-
+import '../../../core/logging/app_logger.dart';
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_config.dart';
+import '../../../core/network/api_exception.dart';
 import '../../../core/widgets/status_badge.dart';
-import '../domain/leave_category.dart';
 import '../domain/leave_permission_entry.dart';
 import '../domain/leave_permission_submission.dart';
 
-/// Sumber data Leave Permission.
+/// Sumber data Leave Permission dari HRIS. Tidak tahu soal HTTP; itu urusan
+/// [ApiClient].
 ///
-/// SEMENTARA: data contoh yang disimpan di memori, hilang saat aplikasi
-/// ditutup. Endpoint HRIS belum dikonfirmasi backend. Begitu siap, ganti isi
-/// tiap method dengan panggilan `ApiClient` (pola yang sama dengan
-/// `OvertimeRepository`) dan daftarkan dengan `apiClient` di `main.dart`;
-/// layar dan bloc tidak perlu berubah.
+/// Yang sudah terhubung: [fetchRequests]
+/// (`GET /api/portal/apps/hris/leave/permissions`).
+///
+/// SEMENTARA: [submitRequest], [updateRequest], dan [releaseRequest] belum
+/// punya endpoint, jadi hasilnya disimpan di memori (ID berawalan `LP-`) dan
+/// digabung ke atas daftar dari server supaya alur layar tetap bisa diuji.
+/// Begitu endpoint-nya siap, ganti isi method itu dengan panggilan
+/// `_apiClient` (pola yang sama dengan `OvertimeRepository`); layar dan bloc
+/// tidak perlu berubah.
 class LeavePermissionRepository {
-  LeavePermissionRepository() : _entries = _seed();
+  LeavePermissionRepository({required ApiClient apiClient})
+      : _apiClient = apiClient;
+
+  final ApiClient _apiClient;
 
   static const _simulatedLatency = Duration(milliseconds: 500);
 
-  final List<LeavePermissionEntry> _entries;
-  int _nextId = 5;
+  /// Pengajuan buatan lokal (belum ada di server).
+  final List<LeavePermissionEntry> _local = [];
+  int _nextId = 1;
 
-  /// Riwayat pengajuan, tanggal terbaru dulu.
+  /// Riwayat pengajuan milik user yang login, tanggal terbaru dulu.
+  ///
+  /// Untuk HOD/admin server membalas satu departemen (`meta.scope =
+  /// department`), jadi baris milik orang lain (`is_mine` false) dibuang di
+  /// sini. Baris yang bentuknya tidak valid dilewati, bukan menggagalkan
+  /// seluruh daftar.
+  ///
+  /// Melempar [ApiException] bila gagal.
   Future<List<LeavePermissionEntry>> fetchRequests() async {
-    await Future.delayed(_simulatedLatency);
+    final rows = await _apiClient.getList(ApiConfig.leavePermissions);
 
-    return [..._entries]..sort((a, b) => b.startDate.compareTo(a.startDate));
+    final remote = <LeavePermissionEntry>[];
+    for (var i = 0; i < rows.length; i++) {
+      final row = rows[i];
+      final entry = row is Map<String, dynamic>
+          ? LeavePermissionEntry.fromApi(row)
+          : null;
+
+      if (entry == null) {
+        AppLogger.info(
+          'Leave Permission: baris #$i dilewati (bentuk/kategori tidak dikenal)',
+        );
+        continue;
+      }
+      if (!entry.isMine) continue;
+
+      remote.add(entry);
+    }
+
+    return [..._local, ...remote]
+      ..sort((a, b) => b.startDate.compareTo(a.startDate));
   }
 
   /// Mengajukan Leave Permission baru, atau menyimpannya sebagai draft bila
-  /// [mode] adalah [LeavePermissionSaveMode.draft].
+  /// [mode] adalah [LeavePermissionSaveMode.draft]. MASIH DUMMY.
   Future<LeavePermissionEntry> submitRequest(
     LeavePermissionSubmission request, {
     LeavePermissionSaveMode mode = LeavePermissionSaveMode.release,
@@ -41,32 +77,33 @@ class LeavePermissionRepository {
       request,
       released: mode == LeavePermissionSaveMode.release,
     );
-    _entries.add(entry);
+    _local.add(entry);
 
     return entry;
   }
 
   /// Mengubah isi draft. Tetap berstatus draft; untuk mengajukannya panggil
-  /// [releaseRequest].
+  /// [releaseRequest]. MASIH DUMMY.
   Future<void> updateRequest(
     String id,
     LeavePermissionSubmission request,
   ) async {
+    final index = _localIndexOf(id);
     await Future.delayed(_simulatedLatency);
 
-    final index = _indexOf(id);
-    _entries[index] = _build(id, request, released: false);
+    _local[index] = _build(id, request, released: false);
   }
 
   /// Mengajukan draft: statusnya jadi Pending dan tidak bisa diedit lagi.
+  /// MASIH DUMMY.
   Future<void> releaseRequest(String id) async {
+    final index = _localIndexOf(id);
     await Future.delayed(_simulatedLatency);
 
-    final index = _indexOf(id);
-    final entry = _entries[index];
+    final entry = _local[index];
     final state = _stateFor(released: true);
 
-    _entries[index] = LeavePermissionEntry(
+    _local[index] = LeavePermissionEntry(
       id: entry.id,
       category: entry.category,
       isHour: entry.isHour,
@@ -81,9 +118,17 @@ class LeavePermissionRepository {
     );
   }
 
-  int _indexOf(String id) {
-    final index = _entries.indexWhere((entry) => entry.id == id);
-    if (index == -1) throw StateError('Leave permission $id not found');
+  /// Hanya pengajuan lokal yang bisa diedit/dirilis; baris dari server belum
+  /// punya endpoint-nya, jadi ditolak dengan pesan jelas, bukan salah alamat.
+  int _localIndexOf(String id) {
+    final index = _local.indexWhere((entry) => entry.id == id);
+    if (index == -1) {
+      AppLogger.info('Leave Permission $id belum punya endpoint edit/release');
+      throw const ApiException(
+        ApiErrorKind.server,
+        'Editing this request is not available yet.',
+      );
+    }
 
     return index;
   }
@@ -115,62 +160,5 @@ class LeavePermissionRepository {
       statusLabel: state.label,
       canEdit: state.canEdit,
     );
-  }
-
-  /// Contoh awal supaya tab Status tidak kosong: satu draft, satu menunggu,
-  /// dua disetujui. Tanggalnya relatif terhadap hari ini.
-  static List<LeavePermissionEntry> _seed() {
-    final now = DateTime.now();
-    final today = DateTime(now.year, now.month, now.day);
-    DateTime day(int offset) => today.add(Duration(days: offset));
-
-    return [
-      LeavePermissionEntry(
-        id: 'LP-0004',
-        category: LeaveCategory.mcSakit,
-        isHour: false,
-        startDate: day(2),
-        endDate: day(3),
-        description: 'Doctor appointment and rest.',
-        status: AppStatus.neutral,
-        statusLabel: 'Draft',
-        canEdit: true,
-      ),
-      LeavePermissionEntry(
-        id: 'LP-0003',
-        category: LeaveCategory.dinasLuar,
-        isHour: true,
-        startDate: day(-1),
-        endDate: day(-1),
-        startTime: const TimeOfDay(hour: 9, minute: 0),
-        endTime: const TimeOfDay(hour: 12, minute: 0),
-        description: 'Meeting with the contractor at the main office.',
-        status: AppStatus.pending,
-        statusLabel: 'Pending',
-        canEdit: false,
-      ),
-      LeavePermissionEntry(
-        id: 'LP-0002',
-        category: LeaveCategory.dukaCita,
-        isHour: false,
-        startDate: day(-12),
-        endDate: day(-10),
-        description: '',
-        status: AppStatus.present,
-        statusLabel: 'Approved',
-        canEdit: false,
-      ),
-      LeavePermissionEntry(
-        id: 'LP-0001',
-        category: LeaveCategory.khitanBaptisAnak,
-        isHour: false,
-        startDate: day(-30),
-        endDate: day(-30),
-        description: 'Family ceremony.',
-        status: AppStatus.present,
-        statusLabel: 'Approved',
-        canEdit: false,
-      ),
-    ];
   }
 }

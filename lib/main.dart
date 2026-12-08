@@ -102,8 +102,8 @@ Future<void> main() async {
       absensiRepository: AbsensiRepository(apiClient: apiClient),
       pengajuanRepository: PengajuanRepository(apiClient: apiClient),
       overtimeRepository: OvertimeRepository(apiClient: apiClient),
-      // Data contoh di memori; beri apiClient setelah API-nya siap.
-      leavePermissionRepository: LeavePermissionRepository(),
+      leavePermissionRepository:
+          LeavePermissionRepository(apiClient: apiClient),
       approvalsWaitingRepository:
           ApprovalsWaitingRepository(apiClient: apiClient),
       leaveApprovalRepository: LeaveApprovalRepository(apiClient: apiClient),
@@ -180,8 +180,8 @@ class MyApp extends StatelessWidget {
             pengajuanRepository ?? PengajuanRepository(apiClient: ApiClient()),
         overtimeRepository =
             overtimeRepository ?? OvertimeRepository(apiClient: ApiClient()),
-        leavePermissionRepository =
-            leavePermissionRepository ?? LeavePermissionRepository(),
+        leavePermissionRepository = leavePermissionRepository ??
+            LeavePermissionRepository(apiClient: ApiClient()),
         approvalsWaitingRepository = approvalsWaitingRepository ??
             ApprovalsWaitingRepository(apiClient: ApiClient()),
         leaveApprovalRepository = leaveApprovalRepository ??

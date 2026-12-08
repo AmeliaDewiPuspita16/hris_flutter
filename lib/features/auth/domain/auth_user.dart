@@ -184,13 +184,12 @@ class AuthUser {
   bool get isHod => hasRole('hod');
 
   /// Boleh memakai menu Overtime Request: hanya untuk non-executive (executive
-  /// memakai Off in Lieu). Selama status executive belum diketahui ([isExecutive]
-  /// null, mis. sesi lama sebelum `is_exe` dibaca), menu tetap ditampilkan —
-  /// lebih baik terlihat daripada hilang tanpa sebab.
+  /// memakai Off in Lieu). [isExe] default false, jadi sesi lama yang belum
+  /// menyimpan `is_exe` tetap melihat menunya.
   ///
   /// Sama seperti getter lain di sini: hanya untuk menampilkan/menyembunyikan
   /// menu, server tetap penentu terakhir.
-  bool get canUseOvertime => isExecutive != true;
+  bool get canUseOvertime => !isExe;
 
   /// Role e-procurement. Pemilik salah satunya boleh melihat menu
   /// Procurement Monitoring di Online Apps (tidak harus semuanya).
@@ -287,18 +286,5 @@ class AuthUser {
   static String? _asString(dynamic value) {
     if (value is String) return value;
     return value?.toString();
-  }
-
-  /// `is_exe` datang sebagai boolean; angka 0/1 dan teks "true"/"false" juga
-  /// diterima. Selain itu dianggap tidak diketahui (null).
-  static bool? _asBool(dynamic value) {
-    if (value is bool) return value;
-    if (value is num) return value != 0;
-    if (value is String) {
-      final text = value.trim().toLowerCase();
-      if (text == 'true' || text == '1') return true;
-      if (text == 'false' || text == '0') return false;
-    }
-    return null;
   }
 }
