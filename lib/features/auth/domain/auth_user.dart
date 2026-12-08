@@ -184,8 +184,8 @@ class AuthUser {
   bool get isHod => hasRole('hod');
 
   /// Boleh memakai menu Overtime Request: hanya untuk non-executive (executive
-  /// memakai Off in Lieu). [isExe] default false, jadi sesi lama yang belum
-  /// menyimpan `is_exe` tetap melihat menunya.
+  /// memakai Off in Lieu). Sesi lama tanpa `is_exe` dianggap non-executive
+  /// (lihat [isExe]), jadi menu tetap ditampilkan.
   ///
   /// Sama seperti getter lain di sini: hanya untuk menampilkan/menyembunyikan
   /// menu, server tetap penentu terakhir.
