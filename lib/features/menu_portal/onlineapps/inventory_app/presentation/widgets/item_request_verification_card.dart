@@ -87,6 +87,15 @@ class ItemRequestVerificationCard extends StatelessWidget {
                   ],
                 ],
               ),
+              // Penanda kartu bisa diketuk untuk melihat detail.
+              if (onTap != null) ...[
+                const SizedBox(width: 2),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 22,
+                  color: AppColors.textMuted,
+                ),
+              ],
             ],
           ),
           // Reviewer hanya melihat antrean; tombol mengikuti `can_verify`

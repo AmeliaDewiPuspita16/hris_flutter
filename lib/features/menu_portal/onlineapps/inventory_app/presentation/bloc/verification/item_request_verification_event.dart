@@ -1,4 +1,5 @@
 import '../../../domain/item_request_entry.dart';
+import '../../../domain/item_request_stock_option.dart';
 
 /// Hal-hal yang bisa terjadi pada tab "Verification".
 sealed class ItemRequestVerificationEvent {
@@ -38,8 +39,13 @@ class ItemRequestVerificationDecided extends ItemRequestVerificationEvent {
   const ItemRequestVerificationDecided({
     required this.item,
     required this.approved,
+    this.store,
   });
 
   final ItemRequestEntry item;
   final bool approved;
+
+  /// Store asal barang yang dipilih approver; null = tidak dikirim (line
+  /// sudah punya `location`, atau server yang memilih).
+  final ItemRequestLocation? store;
 }

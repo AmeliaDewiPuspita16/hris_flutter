@@ -182,7 +182,11 @@ class ItemRequestVerificationBloc
 
     try {
       if (event.approved) {
-        await _repository.approveLine(item.id);
+        await _repository.approveLine(
+          item.id,
+          storeLocationId: event.store?.storeLocationId,
+          subStoreId: event.store?.subStoreId,
+        );
       } else {
         await _repository.rejectLine(item.id);
       }

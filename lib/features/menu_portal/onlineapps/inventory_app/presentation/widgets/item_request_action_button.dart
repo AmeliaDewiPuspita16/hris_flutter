@@ -22,7 +22,8 @@ class ItemRequestActionButton extends StatelessWidget {
 
   final String label;
   final IconData icon;
-  final VoidCallback onPressed;
+  /// Null = tombol nonaktif.
+  final VoidCallback? onPressed;
   final bool filled;
   final double height;
 

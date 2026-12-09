@@ -15,6 +15,7 @@ class ItemRequestStockOption {
     this.subtext,
     this.usesSizes = false,
     this.sizes = const [],
+    this.locations = const [],
   });
 
   final int id;
@@ -46,6 +47,16 @@ class ItemRequestStockOption {
 
   /// Ukuran yang masih ada stoknya (`sizes`). Kosong untuk barang biasa.
   final List<ItemRequestSize> sizes;
+
+  /// Store / sub store yang memegang stok barang ini (`locations`). Dipakai
+  /// dialog Approve untuk memilih asal barang. Kosong = tidak ada stok.
+  final List<ItemRequestLocation> locations;
+
+  /// Lokasi yang cocok untuk satu line: semua lokasi, atau untuk seragam
+  /// hanya yang ukurannya sama dengan [sizeId].
+  List<ItemRequestLocation> locationsFor({int? sizeId}) => sizeId == null
+      ? locations
+      : locations.where((l) => l.sizeId == sizeId).toList();
 
   /// Seragam tanpa satu pun ukuran yang terbaca tidak bisa diminta: server
   /// pasti menolak line tanpa `size_id` yang sah.
@@ -83,6 +94,59 @@ class ItemRequestStockOption {
           .map(ItemRequestSize.tryParse)
           .whereType<ItemRequestSize>()
           .toList(),
+      locations: (json['locations'] as List<dynamic>? ?? const [])
+          .map(ItemRequestLocation.tryParse)
+          .whereType<ItemRequestLocation>()
+          .toList(),
+    );
+  }
+}
+
+/// Satu store (+ sub store) asal barang: elemen `locations` di options, atau
+/// `location` pada line.
+///
+/// ```json
+/// {"store_location_id": 5, "sub_store_id": null, "size_id": null,
+///  "label": "Kitchen Store", "quantity": 2}
+/// ```
+class ItemRequestLocation {
+  const ItemRequestLocation({
+    required this.storeLocationId,
+    required this.label,
+    this.subStoreId,
+    this.sizeId,
+    this.stock,
+  });
+
+  final int storeLocationId;
+  final int? subStoreId;
+
+  /// Ukuran seragam yang stoknya di sini; null untuk barang biasa.
+  final int? sizeId;
+
+  /// `Kitchen Store`
+  final String label;
+
+  /// Stok di lokasi ini; null pada `location` line (server tidak mengirimnya).
+  final num? stock;
+
+  bool sameStoreAs(ItemRequestLocation other) =>
+      storeLocationId == other.storeLocationId &&
+      subStoreId == other.subStoreId;
+
+  /// Null bila `store_location_id` tidak terbaca.
+  static ItemRequestLocation? tryParse(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+
+    final store = _optionalNum(raw['store_location_id'])?.toInt();
+    if (store == null) return null;
+
+    return ItemRequestLocation(
+      storeLocationId: store,
+      subStoreId: _optionalNum(raw['sub_store_id'])?.toInt(),
+      sizeId: _optionalNum(raw['size_id'])?.toInt(),
+      label: textOrNull(raw['label']) ?? 'Store #$store',
+      stock: _optionalNum(raw['quantity']),
     );
   }
 }

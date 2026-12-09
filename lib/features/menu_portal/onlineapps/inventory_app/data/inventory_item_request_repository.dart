@@ -111,10 +111,27 @@ class InventoryItemRequestRepository {
   /// Setujui satu LINE — `POST /item-request/{line_id}/approve`, tanpa body.
   /// Jumlahnya dikurangi dari stok.
   ///
-  /// Hanya Inventory Admin / Admin. Melempar `ApiException`; 422 bila line
-  /// sudah diputuskan atau stok kurang ("Insufficient stock for: …").
-  Future<void> approveLine(int lineId) =>
-      _apiClient.postAction(ApiConfig.itemRequestLineApprove(lineId));
+  /// Line yang belum punya `location` mengambil stok dari [storeLocationId]
+  /// (+ [subStoreId]) yang dipilih approver. Bila tidak dikirim, server
+  /// memakai satu-satunya store yang memegang barang itu.
+  ///
+  /// Hanya Inventory Admin / Admin. Melempar `ApiException`; 403 untuk
+  /// Inventory Admin departemen lain, 422 bila line sudah diputuskan atau
+  /// stok kurang ("Insufficient stock for: …").
+  Future<void> approveLine(
+    int lineId, {
+    int? storeLocationId,
+    int? subStoreId,
+  }) =>
+      _apiClient.postAction(
+        ApiConfig.itemRequestLineApprove(lineId),
+        body: storeLocationId == null
+            ? null
+            : {
+                'store_location_id': storeLocationId,
+                if (subStoreId != null) 'sub_store_id': subStoreId,
+              },
+      );
 
   /// Tolak satu LINE
   Future<void> rejectLine(int lineId) =>

@@ -13,6 +13,7 @@ import '../../../../shared/presentation/widgets/portal_category_page.dart';
 import '../../data/inventory_item_request_repository.dart';
 import '../../domain/item_request_status.dart';
 import '../../domain/item_request_entry.dart';
+import '../../domain/item_request_stock_option.dart';
 import '../bloc/list/item_request_list_bloc.dart';
 import '../bloc/list/item_request_list_event.dart';
 import '../bloc/list/item_request_list_state.dart';
@@ -71,6 +72,10 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
   /// Penyaring daftar Request, dipilih lewat tombol filter di samping search.
   ItemRequestFilter _requestFilter = ItemRequestFilter.none;
 
+  /// Barang dari `options` menurut id, untuk daftar store di dialog Approve.
+  /// Null = options belum / gagal dimuat.
+  Map<int, ItemRequestStockOption>? _itemsById;
+
   /// id request yang sedang dibatalkan; barisnya dikunci selama itu.
   final Set<int> _busyIds = {};
 
@@ -109,9 +114,10 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
       final options = await _itemRequests.fetchOptions();
       if (!mounted) return;
 
-      if (options.statuses.isNotEmpty) {
-        setState(() => _statuses = options.statuses);
-      }
+      setState(() {
+        if (options.statuses.isNotEmpty) _statuses = options.statuses;
+        _itemsById = {for (final item in options.items) item.id: item};
+      });
       if (options.permissions.canOpenVerification) _startVerification();
     } on ApiException catch (e) {
       AppLogger.info('Opsi Item Request gagal dimuat: ${e.message}');
@@ -254,15 +260,35 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
     ItemRequestEntry item, {
     required bool approved,
   }) async {
-    final confirmed = approved
-        ? await showItemRequestApproveDialog(context, item)
-        : await showItemRequestRejectDialog(context, item);
-    if (!confirmed || !mounted) return;
+    ItemRequestLocation? store;
+    if (approved) {
+      final approval = await showItemRequestApproveDialog(
+        context,
+        item,
+        stores: _storesFor(item),
+      );
+      if (approval == null || !mounted) return;
+      store = approval.store;
+    } else {
+      final confirmed = await showItemRequestRejectDialog(context, item);
+      if (!confirmed || !mounted) return;
+    }
 
     _verifyBloc.add(ItemRequestVerificationDecided(
       item: item,
       approved: approved,
+      store: store,
     ));
+  }
+
+  /// Store yang bisa dipilih saat approve [item]: lokasi barangnya dari
+  /// `options`, disaring per ukuran untuk seragam. Null bila barangnya tidak
+  /// ada di options user ini (mis. Admin meng-approve barang departemen
+  /// lain) — server yang memilih store-nya.
+  List<ItemRequestLocation>? _storesFor(ItemRequestEntry item) {
+    final option = _itemsById?[item.itemId];
+    if (option == null) return null;
+    return option.locationsFor(sizeId: item.size?.id);
   }
 
   /// Ketuk kartu di tab Request: buka detail. Edit / Cancel hanya muncul bila

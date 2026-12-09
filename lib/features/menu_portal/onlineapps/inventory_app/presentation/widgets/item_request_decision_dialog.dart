@@ -3,28 +3,243 @@ import 'package:material_ui/material_ui.dart';
 import '../../../../../../core/theme/app_colors.dart';
 import '../../../../../../core/theme/app_text_styles.dart';
 import '../../domain/item_request_entry.dart';
+import '../../domain/item_request_stock_option.dart';
 import 'item_request_action_button.dart';
 
-/// Dialog konfirmasi Approve di tab Verification. Mengembalikan true bila
-/// verifier menekan Approve, false bila dibatalkan.
-Future<bool> showItemRequestApproveDialog(
+/// Hasil dialog Approve: verifier menekan Approve.
+class ItemRequestApproval {
+  const ItemRequestApproval({this.store});
+
+  /// Store asal barang yang dikirim ke server; null = tidak dikirim.
+  final ItemRequestLocation? store;
+}
+
+/// Dialog konfirmasi Approve di tab Verification. Mengembalikan
+/// [ItemRequestApproval] bila verifier menekan Approve, null bila dibatalkan.
+///
+/// Line yang belum punya `location` perlu asal stok. [stores] = lokasi
+/// barang ini dari options (sudah disaring per ukuran untuk seragam):
+/// - lebih dari satu: verifier wajib memilih dulu;
+/// - satu: dipakai langsung, cukup ditampilkan;
+/// - kosong: tidak ada stok di mana pun, approve kemungkinan besar ditolak;
+/// - null: barang tidak ada di options user ini (mis. Admin, barang
+///   departemen lain), server yang menentukan store-nya.
+Future<ItemRequestApproval?> showItemRequestApproveDialog(
   BuildContext context,
-  ItemRequestEntry item,
-) async {
-  final confirmed = await showDialog<bool>(
+  ItemRequestEntry item, {
+  List<ItemRequestLocation>? stores,
+}) {
+  return showDialog<ItemRequestApproval>(
     context: context,
-    builder: (_) => _DecisionDialog(
-      item: item,
+    builder: (_) => _ApproveDialog(item: item, stores: stores),
+  );
+}
+
+class _ApproveDialog extends StatefulWidget {
+  const _ApproveDialog({required this.item, required this.stores});
+
+  final ItemRequestEntry item;
+  final List<ItemRequestLocation>? stores;
+
+  @override
+  State<_ApproveDialog> createState() => _ApproveDialogState();
+}
+
+class _ApproveDialogState extends State<_ApproveDialog> {
+  ItemRequestLocation? _selected;
+
+  ItemRequestEntry get _item => widget.item;
+
+  /// Verifier harus memilih sendiri: line belum punya store dan barangnya
+  /// ada di lebih dari satu store.
+  bool get _mustChoose =>
+      _item.location == null && (widget.stores?.length ?? 0) > 1;
+
+  /// Store yang dikirim ke server.
+  ItemRequestLocation? get _store {
+    if (_item.location != null) return null;
+    final stores = widget.stores;
+    if (stores == null || stores.isEmpty) return null;
+    return stores.length == 1 ? stores.single : _selected;
+  }
+
+  String _stockText(num? stock) {
+    if (stock == null) return '';
+    final unit = _item.unit;
+    return 'Stock ${formatInventoryQuantity(stock)}${unit.isEmpty ? '' : ' $unit'}';
+  }
+
+  Widget _storeInfo() {
+    final location = _item.location;
+    final stores = widget.stores;
+
+    if (location != null) {
+      return _StoreNote(
+        icon: Icons.store_mall_directory_outlined,
+        text: 'Taken from ${location.label}',
+      );
+    }
+    if (stores == null) {
+      return const _StoreNote(
+        icon: Icons.info_outline_rounded,
+        text: 'The store will be chosen by the server.',
+      );
+    }
+    if (stores.isEmpty) {
+      return _StoreNote(
+        icon: Icons.warning_amber_rounded,
+        text: 'This item has no stock in any store. Approval will likely fail.',
+        color: AppColors.rejected,
+      );
+    }
+    if (stores.length == 1) {
+      final store = stores.single;
+      final stock = _stockText(store.stock);
+      return _StoreNote(
+        icon: Icons.store_mall_directory_outlined,
+        text: 'Taken from ${store.label}${stock.isEmpty ? '' : ' · $stock'}',
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'Take from store',
+          style: AppTextStyles.caption.copyWith(
+            fontWeight: FontWeight.w700,
+            color: AppColors.textMid,
+          ),
+        ),
+        const SizedBox(height: 6),
+        for (final store in stores) ...[
+          _StoreTile(
+            label: store.label,
+            stock: _stockText(store.stock),
+            short: store.stock != null && store.stock! < _item.quantity,
+            selected: _selected != null && _selected!.sameStoreAs(store),
+            onTap: () => setState(() => _selected = store),
+          ),
+          const SizedBox(height: 6),
+        ],
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _DecisionDialog(
+      item: _item,
       title: 'Approve request?',
       icon: Icons.check,
       color: AppColors.present,
       background: AppColors.presentBg,
       confirmLabel: 'Approve',
       confirmFilled: true,
-      result: () => true,
-    ),
-  );
-  return confirmed == true;
+      confirmEnabled: !_mustChoose || _selected != null,
+      extra: _storeInfo(),
+      result: () => ItemRequestApproval(store: _store),
+    );
+  }
+}
+
+/// Satu baris keterangan store di dialog Approve.
+class _StoreNote extends StatelessWidget {
+  const _StoreNote({required this.icon, required this.text, this.color});
+
+  final IconData icon;
+  final String text;
+  final Color? color;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = color ?? AppColors.textMid;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(icon, size: 15, color: c),
+        ),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            text,
+            style: AppTextStyles.caption.copyWith(color: c, height: 1.4),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Pilihan store (gaya radio) di dialog Approve.
+class _StoreTile extends StatelessWidget {
+  const _StoreTile({
+    required this.label,
+    required this.stock,
+    required this.short,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final String stock;
+
+  /// Stok di store ini kurang dari jumlah yang diminta.
+  final bool short;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.presentBg : AppColors.bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(10),
+        side: BorderSide(
+          color: selected ? AppColors.present : AppColors.border,
+        ),
+      ),
+      child: InkWell(
+        customBorder: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(10),
+        ),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
+          child: Row(
+            children: [
+              Icon(
+                selected
+                    ? Icons.radio_button_checked_rounded
+                    : Icons.radio_button_unchecked_rounded,
+                size: 18,
+                color: selected ? AppColors.present : AppColors.textMuted,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  label,
+                  style: AppTextStyles.body.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (stock.isNotEmpty)
+                Text(
+                  short ? '$stock · not enough' : stock,
+                  style: AppTextStyles.caption.copyWith(
+                    color: short ? AppColors.rejected : AppColors.textMuted,
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 /// Dialog konfirmasi Reject. Server tidak menyimpan alasan penolakan, jadi
@@ -65,6 +280,7 @@ class _DecisionDialog extends StatelessWidget {
     required this.confirmFilled,
     required this.result,
     this.extra,
+    this.confirmEnabled = true,
   });
 
   final ItemRequestEntry item;
@@ -76,6 +292,9 @@ class _DecisionDialog extends StatelessWidget {
   final bool confirmFilled;
   final Object? Function() result;
   final Widget? extra;
+
+  /// False = tombol konfirmasi nonaktif (mis. store belum dipilih).
+  final bool confirmEnabled;
 
   @override
   Widget build(BuildContext context) {
@@ -149,7 +368,9 @@ class _DecisionDialog extends StatelessWidget {
                     label: confirmLabel,
                     icon: icon,
                     filled: confirmFilled,
-                    onPressed: () => Navigator.of(context).pop(result()),
+                    onPressed: confirmEnabled
+                        ? () => Navigator.of(context).pop(result())
+                        : null,
                   ),
                 ),
               ],

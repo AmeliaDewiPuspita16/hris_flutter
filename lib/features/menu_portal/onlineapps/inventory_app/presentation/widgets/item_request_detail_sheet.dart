@@ -4,12 +4,12 @@ import '../../../../../../core/logging/app_logger.dart';
 import '../../../../../../core/theme/app_colors.dart';
 import '../../../../../../core/theme/app_text_styles.dart';
 import '../../data/inventory_item_request_repository.dart';
-import '../../domain/item_request_stock_option.dart';
 import '../../domain/item_request_detail.dart';
 import '../../domain/item_request_entry.dart';
 import '../../domain/item_request_status.dart';
 import 'item_request_action_button.dart';
 import 'item_request_parts.dart';
+import 'item_request_stock_icon.dart';
 
 /// Membuka sheet detail satu request
 ///
@@ -240,43 +240,10 @@ class _ItemRequestDetailSheetState extends State<ItemRequestDetailSheet> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _Section(
-                      title: 'Item',
-                      children: [
-                        _Field(
-                          label: 'Item name',
-                          child: Text(
-                            item.itemName,
-                            style: AppTextStyles.body
-                                .copyWith(fontWeight: FontWeight.w700),
-                          ),
-                        ),
-                        _Field(
-                          label: 'Item code',
-                          child: Text(item.itemCode, style: AppTextStyles.body),
-                        ),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
-                              child: _Field(
-                                label: 'Quantity',
-                                child: ItemRequestQuantityChip(label: item.quantityLabel),
-                              ),
-                            ),
-                            Expanded(
-                              child: _Field(
-                                label: 'Current stock',
-                                child: _StockValue(item: item, loading: _loading),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
+                    _ItemSection(item: item, loading: _loading),
+                    const SizedBox(height: 12),
                     // Request yang sama bisa berisi beberapa barang.
                     if (_lines.length > 1) ...[
-                      const SizedBox(height: 12),
                       _Section(
                         title: 'In this request (${_lines.length})',
                         children: [
@@ -440,49 +407,373 @@ class _TextBox extends StatelessWidget {
   }
 }
 
-/// Stok saat ini. Merah dengan ikon peringatan bila request yang masih pending
-/// meminta lebih banyak dari stok.
-class _StockValue extends StatelessWidget {
-  const _StockValue({required this.item, this.loading = false});
+/// Bagian ITEM: kartu barang (foto / ikon, nama, kode · kategori, chip
+/// departemen / ukuran / karyawan baru), tiga angka (diminta, stok total,
+/// stok di store), lalu store asal barang.
+class _ItemSection extends StatelessWidget {
+  const _ItemSection({required this.item, required this.loading});
 
   final ItemRequestEntry item;
 
   /// Detail line masih dimuat: stok belum diketahui.
   final bool loading;
 
+  /// Pending dan jumlahnya melebihi [stock]: approve akan ditolak server.
+  bool _short(num? stock) =>
+      item.status.isPending && stock != null && item.quantity > stock;
+
   @override
   Widget build(BuildContext context) {
-    final stock = item.stock;
-    if (stock == null) {
-      if (!loading) return Text('-', style: AppTextStyles.body);
+    final subtitle = [
+      if (item.itemCode.isNotEmpty) item.itemCode,
+      if (item.category != null) item.category!,
+    ].join(' · ');
+    final size = item.size;
+    final department = item.department;
 
-      return const SizedBox(
-        width: 14,
-        height: 14,
-        child: CircularProgressIndicator(strokeWidth: 2),
-      );
-    }
-
-    final short = item.status.isPending && item.quantity > stock;
-    final color = short ? AppColors.rejected : AppColors.text;
-    final stockText = formatInventoryQuantity(stock);
-    final label = item.unit.isEmpty ? stockText : '$stockText ${item.unit}';
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return _Section(
+      title: 'Item',
       children: [
-        if (short) ...[
-          Icon(Icons.warning_amber_rounded, size: 15, color: color),
-          const SizedBox(width: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            _ItemThumb(item: item),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.itemName,
+                    style: AppTextStyles.body.copyWith(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      height: 1.3,
+                    ),
+                  ),
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      subtitle,
+                      style: AppTextStyles.caption
+                          .copyWith(color: AppColors.textMuted),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ),
+        if (department != null || size != null || item.forNewEmployee) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              if (department != null)
+                _InfoChip(
+                  icon: Icons.apartment_rounded,
+                  text: department,
+                  color: AppColors.textMid,
+                  background: AppColors.neutralBg,
+                ),
+              if (size != null)
+                _InfoChip(
+                  icon: Icons.checkroom_rounded,
+                  text: 'Size ${size.name}',
+                  color: AppColors.pink,
+                  background: AppColors.pinkBg,
+                ),
+              if (item.forNewEmployee)
+                _InfoChip(
+                  icon: Icons.person_add_alt_1_rounded,
+                  text: 'For new employee',
+                  color: AppColors.accent,
+                  background: AppColors.accentBg,
+                ),
+            ],
+          ),
         ],
-        Text(
-          label,
-          style: AppTextStyles.body.copyWith(
-            color: color,
-            fontWeight: short ? FontWeight.w700 : FontWeight.w400,
+        const SizedBox(height: 14),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: _StatTile(
+                  label: 'Requested',
+                  value: item.amountLabel,
+                  highlight: true,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _StatTile(
+                  label: 'Total stock',
+                  value: item.stockLabel(item.stock),
+                  loading: loading && item.stock == null,
+                  warning: _short(item.stock),
+                ),
+              ),
+              if (item.location != null) ...[
+                const SizedBox(width: 8),
+                Expanded(
+                  child: _StatTile(
+                    label: 'At store',
+                    value: item.stockLabel(item.locationStock),
+                    loading: loading && item.locationStock == null,
+                    warning: _short(item.locationStock),
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
+        const SizedBox(height: 10),
+        _StoreRow(item: item),
+        const SizedBox(height: 12),
       ],
+    );
+  }
+}
+
+/// Foto barang; jatuh ke ikon tebakan (ikon baju untuk seragam) bila tidak
+/// ada foto atau gagal dimuat.
+class _ItemThumb extends StatelessWidget {
+  const _ItemThumb({required this.item});
+
+  final ItemRequestEntry item;
+
+  static const _size = 46.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final fallback = ItemRequestStockIcon(
+      itemName: item.itemName,
+      size: _size,
+      uniform: item.size != null,
+    );
+    final url = item.imageUrl;
+    if (url == null) return fallback;
+
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(12),
+      child: Image.network(
+        url,
+        width: _size,
+        height: _size,
+        fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => fallback,
+      ),
+    );
+  }
+}
+
+/// Chip kecil berikon: departemen, ukuran, karyawan baru.
+class _InfoChip extends StatelessWidget {
+  const _InfoChip({
+    required this.icon,
+    required this.text,
+    required this.color,
+    required this.background,
+  });
+
+  final IconData icon;
+  final String text;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 13, color: color),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: AppTextStyles.caption.copyWith(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Kotak angka: label kecil di atas, nilai tebal di bawah. [warning] =
+/// merah (jumlah diminta melebihi stok ini), [highlight] = warna utama.
+class _StatTile extends StatelessWidget {
+  const _StatTile({
+    required this.label,
+    required this.value,
+    this.loading = false,
+    this.warning = false,
+    this.highlight = false,
+  });
+
+  final String label;
+  final String value;
+  final bool loading;
+  final bool warning;
+  final bool highlight;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = warning
+        ? AppColors.rejected
+        : (highlight ? AppColors.primaryText : AppColors.text);
+    final background = warning
+        ? AppColors.rejectedBg
+        : (highlight ? AppColors.primaryLight : AppColors.neutralBg);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(10, 8, 10, 9),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppTextStyles.caption.copyWith(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.4,
+                    color: warning ? AppColors.rejected : AppColors.textMuted,
+                  ),
+                ),
+              ),
+              if (warning) ...[
+                const SizedBox(width: 3),
+                Icon(Icons.warning_amber_rounded, size: 12, color: color),
+              ],
+            ],
+          ),
+          const SizedBox(height: 4),
+          if (loading)
+            const SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          else
+            Text(
+              value,
+              style: AppTextStyles.body.copyWith(
+                fontSize: 14,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Store asal barang. Belum ditentukan: untuk line pending, approver yang
+/// memilih saat approve; untuk data lama, memang tidak tercatat.
+class _StoreRow extends StatelessWidget {
+  const _StoreRow({required this.item});
+
+  final ItemRequestEntry item;
+
+  @override
+  Widget build(BuildContext context) {
+    final location = item.location;
+    final String title;
+    final String? note;
+    if (location != null) {
+      title = location.label;
+      note = null;
+    } else if (item.status.isPending) {
+      title = 'Not set yet';
+      note = 'The approver chooses the store when approving.';
+    } else {
+      title = 'Not recorded';
+      note = null;
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        border: Border.all(color: AppColors.border),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 30,
+            height: 30,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: location != null
+                  ? AppColors.primaryLight
+                  : AppColors.neutralBg,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              Icons.store_mall_directory_outlined,
+              size: 17,
+              color: location != null
+                  ? AppColors.primaryText
+                  : AppColors.textMuted,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'TAKEN FROM',
+                  style: AppTextStyles.caption.copyWith(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: 0.4,
+                    color: AppColors.textMuted,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  title,
+                  style: AppTextStyles.body.copyWith(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: location != null
+                        ? AppColors.text
+                        : AppColors.textMuted,
+                  ),
+                ),
+                if (note != null)
+                  Text(
+                    note,
+                    style: AppTextStyles.caption
+                        .copyWith(fontSize: 11, color: AppColors.textMuted),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
