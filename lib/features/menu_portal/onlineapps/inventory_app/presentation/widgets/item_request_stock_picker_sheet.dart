@@ -125,12 +125,17 @@ class _ItemRequestStockPickerSheetState extends State<ItemRequestStockPickerShee
                           final option = results[index];
                           final selected = option.id == widget.selectedId;
                           final taken = widget.takenIds.contains(option.id);
+                          // Seragam tanpa ukuran yang bisa dipilih: server
+                          // pasti menolak line-nya.
+                          final unavailable = !option.canRequest;
+                          final disabled = taken || unavailable;
 
                           return InkWell(
-                            onTap:
-                                taken ? null : () => Navigator.of(context).pop(option),
+                            onTap: disabled
+                                ? null
+                                : () => Navigator.of(context).pop(option),
                             child: Opacity(
-                              opacity: taken ? 0.45 : 1,
+                              opacity: disabled ? 0.45 : 1,
                               child: Padding(
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 4,
@@ -154,7 +159,8 @@ class _ItemRequestStockPickerSheetState extends State<ItemRequestStockPickerShee
                                           ),
                                         ),
                                         if (option.stock != null ||
-                                            option.category != null) ...[
+                                            option.category != null ||
+                                            option.usesSizes) ...[
                                           const SizedBox(height: 2),
                                           Text(
                                             [
@@ -162,6 +168,10 @@ class _ItemRequestStockPickerSheetState extends State<ItemRequestStockPickerShee
                                                 option.category!,
                                               if (option.stock != null)
                                                 'Stock: ${option.stockLabel}',
+                                              if (option.usesSizes)
+                                                unavailable
+                                                    ? 'No size in stock'
+                                                    : 'Sizes: ${option.sizes.map((s) => s.name).join(', ')}',
                                               if (taken) 'Already added',
                                             ].join(' · '),
                                             style: AppTextStyles.caption
@@ -203,7 +213,11 @@ class _OptionThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final fallback = ItemRequestStockIcon(itemName: option.name, size: _size);
+    final fallback = ItemRequestStockIcon(
+      itemName: option.name,
+      size: _size,
+      uniform: option.usesSizes,
+    );
     final url = option.imageUrl;
     if (url == null) return fallback;
 

@@ -7,6 +7,7 @@ class ItemRequestLine {
     required this.itemId,
     required this.quantity,
     required this.reason,
+    this.sizeId,
   });
 
   final int itemId;
@@ -16,10 +17,15 @@ class ItemRequestLine {
 
   final String reason;
 
+  /// Wajib untuk barang berukuran (seragam), salah satu `sizes` barangnya.
+  /// Null untuk barang biasa, dan tidak dikirim.
+  final int? sizeId;
+
   Map<String, Object?> toJson() => {
         'item_id': itemId,
         'quantity': quantity,
         'reason': reason.trim(),
+        if (sizeId != null) 'size_id': sizeId,
       };
 }
 

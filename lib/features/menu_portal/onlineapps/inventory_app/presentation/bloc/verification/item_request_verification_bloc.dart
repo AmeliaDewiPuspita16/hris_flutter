@@ -21,6 +21,7 @@ class ItemRequestVerificationBloc
         super(const ItemRequestVerificationState()) {
     on<ItemRequestVerificationStarted>(_onLoad);
     on<ItemRequestVerificationRefreshed>(_onLoad);
+    on<ItemRequestVerificationNextPageRequested>(_onNextPage);
     on<ItemRequestVerificationSearchChanged>(_onSearchChanged);
     on<ItemRequestVerificationDecided>(_onDecided);
   }

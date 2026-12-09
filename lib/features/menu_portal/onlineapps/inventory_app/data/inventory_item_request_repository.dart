@@ -9,10 +9,9 @@ import '../domain/item_request_page.dart';
 /// Akses API Inventory > Item Request. Tidak tahu soal HTTP — itu urusan
 /// [ApiClient]. Pola sama dengan `EstRequestRepository`.
 ///
-/// Dibangun bertahap menggantikan `InventoryItemRequestDemoRepository` (data demo).
-/// Sudah ada: [fetchOptions], [fetchPendingCount], [fetchRequests],
-/// [fetchLine], [fetchRequest], [submitRequest], [updateLine], [cancelLine].
-/// Berikutnya: verifikasi, approve/reject.
+/// Mencakup semua endpoint Item Request di [ApiConfig]: options,
+/// pending-count, daftar, verifikasi, detail line/request, submit, edit,
+/// cancel, approve, dan reject.
 class InventoryItemRequestRepository {
   InventoryItemRequestRepository({required ApiClient apiClient})
       : _apiClient = apiClient;
@@ -161,6 +160,9 @@ class InventoryItemRequestRepository {
 
   /// Ubah satu LINE yang msih pending - `PUT /item-request/{line_id}`,
   ///
+  /// [sizeId] wajib untuk line seragam (ukurannya ikut dikirim ulang, sama
+  /// dengan submit); null untuk barang biasa dan tidak dikirim.
+  ///
   /// Melempar `ApiException`; 422 "This item is no longer pending." bila
   /// line sudah diputuskan.
   Future<String?> updateLine(
@@ -168,12 +170,14 @@ class InventoryItemRequestRepository {
     required int itemId,
     required num quantity,
     required String reason,
+    int? sizeId,
   }) async {
     final body =
         await _apiClient.putJson(ApiConfig.itemRequestLine(lineId), body: {
       'item_id': itemId,
       'quantity': quantity,
       'reason': reason.trim(),
+      if (sizeId != null) 'size_id': sizeId,
     });
     return _messageOf(body);
   }

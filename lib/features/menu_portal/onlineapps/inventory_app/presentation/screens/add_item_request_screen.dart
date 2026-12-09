@@ -11,6 +11,7 @@ import '../../data/inventory_item_request_repository.dart';
 import '../../domain/item_request_stock_option.dart';
 import '../../domain/item_request_entry.dart';
 import '../../domain/item_request_line.dart';
+import '../widgets/item_request_size_picker_sheet.dart';
 import '../widgets/item_request_stock_picker_sheet.dart';
 
 /// Layar "Add Request", sekaligus form "Edit Request" bila [initialItem]
@@ -46,10 +47,12 @@ class AddItemRequestScreen extends StatefulWidget {
   State<AddItemRequestScreen> createState() => _AddItemRequestScreenState();
 }
 
-/// Satu baris isian: barang + jumlah + alasan.
+/// Satu baris isian: barang (+ ukuran untuk seragam) + jumlah + alasan.
 class _LineForm {
-
   ItemRequestStockOption? item;
+
+  /// Wajib bila [item] seragam (`usesSizes`); null untuk barang biasa.
+  ItemRequestSize? size;
   final quantity = TextEditingController();
   final reason = TextEditingController();
   final key = GlobalKey();
@@ -89,6 +92,7 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
       final line = _LineForm();
       line.quantity.text = formatInventoryQuantity(initial.quantity);
       line.reason.text = initial.hasReason ? initial.description : '';
+      line.size = initial.size;
       _lines.add(line);
     } else {
       _lines.add(_LineForm());
@@ -143,15 +147,54 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
       context,
       items: _items,
       selectedId: line.item?.id,
-      // Server menolak barang dobel dalam satu request.
+      // Server menolak barang dobel dalam satu request. Seragam boleh
+      // muncul lagi asal ukurannya beda, jadi tidak ikut dikunci di sini.
       takenIds: {
         for (final other in _lines)
-          if (other != line && other.item != null) other.item!.id,
+          if (other != line && other.item != null && !other.item!.usesSizes)
+            other.item!.id,
       },
     );
     if (picked == null || !mounted) return;
 
-    setState(() => line.item = picked);
+    setState(() {
+      if (picked.id != line.item?.id) line.size = null;
+      line.item = picked;
+    });
+
+    if (!picked.usesSizes || line.size != null) return;
+    // Satu-satunya ukuran yang belum dipakai langsung dipilih; selain itu
+    // sheet ukuran dibuka supaya user tidak lupa memilih.
+    final free = picked.sizes
+        .where((s) => !_sizesTakenBy(line, picked.id).contains(s.id))
+        .toList();
+    if (free.length == 1) {
+      setState(() => line.size = free.single);
+    } else {
+      await _pickSize(line);
+    }
+  }
+
+  /// Ukuran [itemId] yang sudah dipakai baris lain selain [line].
+  Set<int> _sizesTakenBy(_LineForm line, int itemId) => {
+        for (final other in _lines)
+          if (other != line && other.item?.id == itemId && other.size != null)
+            other.size!.id,
+      };
+
+  Future<void> _pickSize(_LineForm line) async {
+    final item = line.item;
+    if (_submitting || _isEdit || item == null || !item.usesSizes) return;
+
+    final picked = await ItemRequestSizePickerSheet.show(
+      context,
+      item: item,
+      selectedId: line.size?.id,
+      takenIds: _sizesTakenBy(line, item.id),
+    );
+    if (picked == null || !mounted) return;
+
+    setState(() => line.size = picked);
   }
 
   void _addLine() {
@@ -175,12 +218,22 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
     final line = _lines[index];
 
     String? item;
+    String? size;
+    final picked = line.item;
     if (!_isEdit) {
-      if (line.item == null) {
+      if (picked == null) {
         item = 'Please select an item.';
+      } else if (picked.usesSizes) {
+        // Seragam: barang yang sama boleh, asal ukurannya beda.
+        if (line.size == null) {
+          size = 'Please select a size.';
+        } else if (_lines.take(index).any((other) =>
+            other.item?.id == picked.id && other.size?.id == line.size!.id)) {
+          size = 'This size is already in another line.';
+        }
       } else if (_lines
           .take(index)
-          .any((other) => other.item?.id == line.item!.id)) {
+          .any((other) => other.item?.id == picked.id)) {
         item = 'This item is already in another line.';
       }
     }
@@ -198,7 +251,12 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
     final reason =
         line.reason.text.trim().isEmpty ? 'Please enter a reason.' : null;
 
-    return _LineErrors(item: item, quantity: quantity, reason: reason);
+    return _LineErrors(
+      item: item,
+      size: size,
+      quantity: quantity,
+      reason: reason,
+    );
   }
 
   /// Indeks baris pertama yang punya galat, atau -1.
@@ -255,6 +313,7 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
           itemId: widget.initialItem!.itemId!,
           quantity: parseInventoryQuantity(line.quantity.text)!,
           reason: line.reason.text,
+          sizeId: widget.initialItem!.size?.id,
         );
       } else {
         message = await _repository.submitRequest([
@@ -263,6 +322,7 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
               itemId: line.item!.id,
               quantity: parseInventoryQuantity(line.quantity.text)!,
               reason: line.reason.text,
+              sizeId: line.size?.id,
             ),
         ]);
       }
@@ -478,7 +538,10 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
     final item = line.item;
     final initial = widget.initialItem;
     final unit = _isEdit ? initial!.unit : item?.unit ?? '';
-    final stock = _isEdit ? initial!.stock : item?.stock;
+    // Seragam: stok ukuran yang dipilih (bila server mengirimnya). Mode edit:
+    // `current_stock` line, yang untuk seragam sudah stok ukurannya.
+    final stock = _isEdit ? initial!.stock : line.size?.stock ?? item?.stock;
+    final showSize = _isEdit ? initial!.size != null : item?.usesSizes == true;
     final errors = _showErrors ? _errorsFor(index) : const _LineErrors();
 
     final qty = parseInventoryQuantity(line.quantity.text);
@@ -555,6 +618,19 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
             error: errors.item,
             onTap: () => _pickItem(line),
           ),
+          if (showSize) ...[
+            const SizedBox(height: 18),
+            const FieldLabelRow(label: 'Size', required: true),
+            _SelectField(
+              title: line.size?.name,
+              subtitle: '',
+              hint: 'Select size',
+              // Mode edit: ukuran ikut terkunci bersama barangnya.
+              locked: _isEdit,
+              error: errors.size,
+              onTap: () => _pickSize(line),
+            ),
+          ],
           if (stock != null) ...[
             const SizedBox(height: 8),
             _StockNote(
@@ -657,13 +733,15 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
 
 /// Galat per kolom untuk satu baris isian; null = sah.
 class _LineErrors {
-  const _LineErrors({this.item, this.quantity, this.reason});
+  const _LineErrors({this.item, this.size, this.quantity, this.reason});
 
   final String? item;
+  final String? size;
   final String? quantity;
   final String? reason;
 
-  bool get any => item != null || quantity != null || reason != null;
+  bool get any =>
+      item != null || size != null || quantity != null || reason != null;
 }
 
 /// Kolom pilihan barang: tampak seperti field, membuka sheet saat diketuk.

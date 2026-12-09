@@ -29,6 +29,7 @@ class ItemRequestEntry {
     this.requestedAt,
     this.imageUrl,
     this.category,
+    this.size,
     this.autoApproved = false,
     this.approvedBy,
     this.approvedAt,
@@ -81,6 +82,9 @@ class ItemRequestEntry {
   final String? imageUrl;
   final String? category;
 
+  /// Ukuran seragam (`size` {id, name}); null untuk barang biasa.
+  final ItemRequestSize? size;
+
   /// True bila line langsung disetujui saat diajukan (requester adalah
   /// Inventory Admin yang mengurus kategorinya dan stok cukup).
   final bool autoApproved;
@@ -124,10 +128,13 @@ class ItemRequestEntry {
         '${two(d.hour)}:${two(d.minute)}';
   }
 
-  /// `1 PCS`
+  /// `1 PCS`, atau `2 PCS · Size L` untuk seragam. Dipakai di kartu, detail,
+  /// dan dialog, jadi ukuran ikut tampil di semua tempat itu.
   String get quantityLabel {
     final q = formatInventoryQuantity(quantity);
-    return unit.isEmpty ? q : '$q $unit';
+    final base = unit.isEmpty ? q : '$q $unit';
+    final s = size;
+    return s == null ? base : '$base · Size ${s.name}';
   }
 
   /// Membaca satu LINE dari `GET .../inventory/item-request` (atau
@@ -200,6 +207,7 @@ class ItemRequestEntry {
           DateTime.tryParse('${request['requested_at'] ?? ''}')?.toLocal(),
       imageUrl: textOrNull(item['image_url']),
       category: textOrNull(item['category']),
+      size: ItemRequestSize.tryParse(json['size']),
       autoApproved: json['auto_approved'] == true,
       // Belum teramati: bisa teks nama atau objek {id, name}.
       approvedBy: json['approved_by'] is Map<String, dynamic>

@@ -13,6 +13,8 @@ class ItemRequestStockOption {
     this.imageUrl,
     this.category,
     this.subtext,
+    this.usesSizes = false,
+    this.sizes = const [],
   });
 
   final int id;
@@ -37,6 +39,17 @@ class ItemRequestStockOption {
   /// Departemen Inventory Admin yang mengurus barang ini (dan store yang
   /// memegang stok terbanyak), dari `subtext`.
   final String? subtext;
+
+  /// Barang berukuran (seragam): tiap line wajib membawa `size_id` dari
+  /// [sizes].
+  final bool usesSizes;
+
+  /// Ukuran yang masih ada stoknya (`sizes`). Kosong untuk barang biasa.
+  final List<ItemRequestSize> sizes;
+
+  /// Seragam tanpa satu pun ukuran yang terbaca tidak bisa diminta: server
+  /// pasti menolak line tanpa `size_id` yang sah.
+  bool get canRequest => !usesSizes || sizes.isNotEmpty;
 
   /// `ITE00107 - ISOLASI BENING`
   String get title => '$code - $name';
@@ -65,6 +78,49 @@ class ItemRequestStockOption {
       imageUrl: textOrNull(json['image_url']),
       category: textOrNull(json['category']),
       subtext: textOrNull(json['subtext']),
+      usesSizes: json['uses_sizes'] == true,
+      sizes: (json['sizes'] as List<dynamic>? ?? const [])
+          .map(ItemRequestSize.tryParse)
+          .whereType<ItemRequestSize>()
+          .toList(),
+    );
+  }
+}
+
+/// Satu ukuran seragam: elemen `sizes` di options, atau `size` pada line
+/// (`{id, name}`).
+///
+/// Bentuk elemen `sizes` belum pernah teramati (data belum punya seragam);
+/// dokumentasi hanya menyebut "ukuran yang ada stoknya beserta jumlahnya".
+/// Karena itu nama kolomnya dibaca longgar.
+class ItemRequestSize {
+  const ItemRequestSize({required this.id, required this.name, this.stock});
+
+  final int id;
+
+  /// `S`, `M`, `XL`, `42`, ...
+  final String name;
+
+  /// Stok ukuran ini; null bila server tidak mengirimnya.
+  final num? stock;
+
+  /// Null bila id tidak terbaca — ukuran tanpa id tidak bisa dikirim.
+  static ItemRequestSize? tryParse(Object? raw) {
+    if (raw is! Map<String, dynamic>) return null;
+
+    final id = _optionalNum(raw['id'] ?? raw['size_id'])?.toInt();
+    if (id == null) return null;
+
+    final name = textOrNull(raw['name']) ??
+        textOrNull(raw['label']) ??
+        textOrNull(raw['text']) ??
+        textOrNull(raw['size']) ??
+        '#$id';
+
+    return ItemRequestSize(
+      id: id,
+      name: name,
+      stock: _optionalNum(raw['quantity'] ?? raw['stock'] ?? raw['qty']),
     );
   }
 }

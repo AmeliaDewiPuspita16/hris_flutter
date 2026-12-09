@@ -120,6 +120,14 @@ class ItemRequestStockStyle {
         ),
       ];
 
+  /// Seragam / barang berukuran (`uses_sizes`). Tidak ditebak dari nama
+  /// (nama seragam tidak tentu), tapi dari datanya: lihat [of].
+  static ItemRequestStockStyle get _uniform => ItemRequestStockStyle(
+        Icons.checkroom_rounded,
+        AppColors.pink,
+        AppColors.pinkBg,
+      );
+
   /// Ikon umum untuk barang yang jenisnya tidak dikenali.
   static ItemRequestStockStyle get _other => ItemRequestStockStyle(
         Icons.inventory_2_outlined,
@@ -127,7 +135,10 @@ class ItemRequestStockStyle {
         AppColors.primaryLight,
       );
 
-  static ItemRequestStockStyle of(String itemName) {
+  /// [uniform] = barang berukuran menurut server; mengalahkan tebakan nama.
+  static ItemRequestStockStyle of(String itemName, {bool uniform = false}) {
+    if (uniform) return _uniform;
+
     final words =
         _words.allMatches(itemName.toUpperCase()).map((m) => m.group(0)!).toSet();
 
@@ -141,14 +152,22 @@ class ItemRequestStockStyle {
 /// Kotak ikon barang di kiri kartu (gaya sama dengan ikon berkas di tile
 /// IMS Document).
 class ItemRequestStockIcon extends StatelessWidget {
-  const ItemRequestStockIcon({super.key, required this.itemName, this.size = 42});
+  const ItemRequestStockIcon({
+    super.key,
+    required this.itemName,
+    this.size = 42,
+    this.uniform = false,
+  });
 
   final String itemName;
   final double size;
 
+  /// Seragam (`uses_sizes`): selalu ikon baju.
+  final bool uniform;
+
   @override
   Widget build(BuildContext context) {
-    final style = ItemRequestStockStyle.of(itemName);
+    final style = ItemRequestStockStyle.of(itemName, uniform: uniform);
 
     return Container(
       width: size,
