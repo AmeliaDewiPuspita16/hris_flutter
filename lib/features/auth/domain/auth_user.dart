@@ -246,12 +246,13 @@ class AuthUser {
       canManageInventoryItems || canAccessStockOpname;
 
   /// yang mendapat kartu My Categories / My Items di Inventory > Management.
-  /// `inventory-superadmin` = "Admin" di modul Inventory web.
+  /// `inventory-superadmin` = "Admin" di modul Inventory web. (Role lama
+  /// `inventory-reviewer` sudah tidak ada; digantikan `inventory-qc` dan
+  /// `inventory-fa-control`.)
   bool get canManageInventoryItems =>
       hasRole('admin') ||
       hasRole('inventory-superadmin') ||
-      hasRole('inventory-admin') ||
-      hasRole('inventory-reviewer');
+      hasRole('inventory-admin');
 
   /// yang mendapat menu Inventory > Management > Stock Opname: Admin,
   /// Inventory Admin, QC, Fixed Assets Inventory Control (sama dengan menu

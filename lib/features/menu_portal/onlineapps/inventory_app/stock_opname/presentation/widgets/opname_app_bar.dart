@@ -13,11 +13,15 @@ class OpnameAppBar extends StatelessWidget implements PreferredSizeWidget {
     required this.title,
     this.onBack,
     this.actions,
+    this.showDivider = true,
   });
 
   final String title;
   final VoidCallback? onBack;
   final List<Widget>? actions;
+
+  /// False when the screen continues the bar with its own header below.
+  final bool showDivider;
 
   @override
   Size get preferredSize => const Size.fromHeight(kToolbarHeight + 1);
@@ -45,7 +49,10 @@ class OpnameAppBar extends StatelessWidget implements PreferredSizeWidget {
       actions: actions,
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
-        child: Divider(height: 1, color: AppColors.border),
+        child: Divider(
+          height: 1,
+          color: showDivider ? AppColors.border : Colors.transparent,
+        ),
       ),
     );
   }

@@ -26,3 +26,21 @@ String formatShortDateTime(DateTime d) {
   final mm = d.minute.toString().padLeft(2, '0');
   return '${formatShortDate(d)}, $hh:$mm';
 }
+
+const _longMonths = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+
+/// "December 2026": the month headers of the opname list.
+String formatMonthYear(DateTime d) => '${_longMonths[d.month - 1]} ${d.year}';
