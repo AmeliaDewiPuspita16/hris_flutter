@@ -19,7 +19,11 @@ class ItemRequestVerificationTab extends StatelessWidget {
     this.onOpen,
     this.busyIds = const {},
     this.loadingMore = false,
+    this.hod = false,
   });
+
+  /// Tab HOD Approval: tombol mengikuti `can_hod_decide`, teks menyebut HOD.
+  final bool hod;
 
   final List<ItemRequestEntry> items;
 
@@ -49,11 +53,15 @@ class ItemRequestVerificationTab extends StatelessWidget {
           // bisa dipakai saat daftar kosong.
           ? ListView(
               physics: const AlwaysScrollableScrollPhysics(),
-              children: const [
+              children: [
                 ItemRequestEmptyState(
-                  icon: Icons.fact_check_outlined,
+                  icon: hod
+                      ? Icons.how_to_reg_outlined
+                      : Icons.fact_check_outlined,
                   title: 'All caught up',
-                  message: 'No requests are waiting for verification.',
+                  message: hod
+                      ? 'No uniform requests are waiting for your approval.'
+                      : 'No requests are waiting for verification.',
                 ),
               ],
             )
@@ -70,7 +78,8 @@ class ItemRequestVerificationTab extends StatelessWidget {
                   return Padding(
                     padding: const EdgeInsets.fromLTRB(2, 0, 0, 8),
                     child: Text(
-                      '$pending ${pending == 1 ? 'request' : 'requests'} waiting for verification',
+                      '$pending ${pending == 1 ? 'request' : 'requests'} '
+                      '${hod ? 'waiting for your approval' : 'waiting for verification'}',
                       style: AppTextStyles.label,
                     ),
                   );
@@ -100,6 +109,7 @@ class ItemRequestVerificationTab extends StatelessWidget {
                       onApprove: () => onApprove(item),
                       onReject: () => onReject(item),
                       onTap: onOpen == null ? null : () => onOpen!(item),
+                      canDecide: hod ? item.canHodDecide : null,
                     ),
                   ),
                 );

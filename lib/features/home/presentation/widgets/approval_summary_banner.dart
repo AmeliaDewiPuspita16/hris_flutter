@@ -34,6 +34,7 @@ class ApprovalSummaryBanner extends StatelessWidget {
     required this.indentVehicleCount,
     required this.eprocurementCount,
     this.hseCount = 0,
+    this.itemRequestCount = 0,
     required this.onTapAll,
     required this.onTapLeave,
     required this.onTapIt,
@@ -41,6 +42,7 @@ class ApprovalSummaryBanner extends StatelessWidget {
     required this.onTapIndentVehicle,
     required this.onTapEprocurement,
     this.onTapHse,
+    this.onTapItemRequest,
   });
 
   /// True selagi ringkasan IT/EST/Indent Vehicle/eProcurement masih diambil
@@ -54,6 +56,7 @@ class ApprovalSummaryBanner extends StatelessWidget {
   final int indentVehicleCount;
   final int eprocurementCount;
   final int hseCount;
+  final int itemRequestCount;
 
   final VoidCallback onTapAll;
   final VoidCallback onTapLeave;
@@ -65,13 +68,17 @@ class ApprovalSummaryBanner extends StatelessWidget {
   /// Null = tag HSE membuka Notifications seperti badan banner.
   final VoidCallback? onTapHse;
 
+  /// Null = tag Item Request membuka Notifications seperti badan banner.
+  final VoidCallback? onTapItemRequest;
+
   int get _total =>
       leaveCount +
       itCount +
       estCount +
       indentVehicleCount +
       eprocurementCount +
-      hseCount;
+      hseCount +
+      itemRequestCount;
 
   @override
   Widget build(BuildContext context) {
@@ -134,6 +141,14 @@ class ApprovalSummaryBanner extends StatelessWidget {
           color: AppColors.hseRequest,
           background: AppColors.hseRequestBg,
           onTap: onTapHse ?? onTapAll,
+        ),
+        _ModuleTag(
+          label: 'Item Request',
+          count: itemRequestCount,
+          icon: Icons.inventory_2_outlined,
+          color: AppColors.violet,
+          background: AppColors.violetBg,
+          onTap: onTapItemRequest ?? onTapAll,
         ),
       ];
 

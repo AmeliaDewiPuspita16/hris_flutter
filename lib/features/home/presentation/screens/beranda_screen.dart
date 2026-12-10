@@ -56,6 +56,7 @@ import '../../../hris_menu/domain/hris_menu_item.dart';
 import '../../../hris_menu/presentation/screens/hris_menu_screen.dart';
 import '../../../menu_portal/onlineapps/hse_work_request/data/hse_work_request_repository.dart';
 import '../../../menu_portal/onlineapps/hse_work_request/presentation/screens/hse_work_request_list_screen.dart';
+import '../../../menu_portal/onlineapps/inventory_app/presentation/screens/item_request_screen.dart';
 import '../../../notifikasi/domain/app_notification.dart';
 import '../../../notifikasi/presentation/notification_routes.dart';
 import '../../../notifikasi/presentation/screens/notifikasi_screen.dart';
@@ -756,6 +757,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
   int get _indentVehicleApprovalCount => _approvalsWaiting.indentVehicle;
   int get _eprocurementApprovalCount => _approvalsWaiting.eprocurement;
   int get _hseApprovalCount => _approvalsWaiting.hsePermit;
+  int get _itemRequestApprovalCount => _approvalsWaiting.itemRequest;
 
   /// Pindah ke tab Notifications dengan filter "Action" (yang menunggu
   /// keputusan — semua modul). Dipakai badan banner "Approvals waiting" di
@@ -819,6 +821,17 @@ class _BerandaScreenState extends State<BerandaScreen> {
     Navigator.of(context).push(
       MaterialPageRoute(
         builder: (_) => const HseWorkRequestListScreen(initialTabIndex: 1),
+      ),
+    );
+  }
+
+  /// Item Request: buka tab HOD Approval (seragam HR & GA). Bila user ini
+  /// bukan HOD, layar tetap di tab Request.
+  void _openItemRequestApproval() {
+    Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) =>
+            const ItemRequestScreen(initialTab: ItemRequestTab.hod),
       ),
     );
   }
@@ -1011,6 +1024,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                           indentVehicleCount: _indentVehicleApprovalCount,
                           eprocurementCount: _eprocurementApprovalCount,
                           hseCount: _hseApprovalCount,
+                          itemRequestCount: _itemRequestApprovalCount,
                           onTapAll: _openApprovalNotifications,
                           onTapLeave: _openLeaveApproval,
                           onTapIt: _openItApproval,
@@ -1018,6 +1032,7 @@ class _BerandaScreenState extends State<BerandaScreen> {
                           onTapIndentVehicle: _openIndentVehicleApproval,
                           onTapEprocurement: _openEprocurementApproval,
                           onTapHse: _openHseApproval,
+                          onTapItemRequest: _openItemRequestApproval,
                         ),
                       //PendingRequestCard(
                       //  count: 2,

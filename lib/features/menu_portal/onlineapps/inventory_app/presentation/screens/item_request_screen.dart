@@ -36,32 +36,49 @@ import 'add_item_request_screen.dart';
 /// - Tab **Request** ("Request Items"): daftar request SEMUA user, tombol
 ///   Add Request (FAB), dan Edit / Cancel pada request milik sendiri yang
 ///   masih pending.
+/// - Tab **HOD Approval**: seragam HR & GA yang menunggu HOD (role `hod`)
+///   sebelum masuk antrean Inventory Admin.
 /// - Tab **Verification** ("Verification Requests"): antrean Approve /
-///   Reject. Hanya tampil untuk akun yang diizinkan server (lihat
-///   [ItemRequestVerificationState.showTab]); user biasa cuma melihat daftar
-///   Request tanpa tab bar.
+///   Reject Inventory Admin. Hanya tampil untuk akun yang diizinkan server
+///   (lihat [ItemRequestVerificationState.showTab]).
+///
+/// User biasa cuma melihat daftar Request tanpa tab bar.
 class ItemRequestScreen extends StatefulWidget {
   const ItemRequestScreen({
     super.key,
     this.itemRequestRepository,
+    this.initialTab = ItemRequestTab.request,
   });
 
   /// Repository API. Kalau kosong diambil dari `RepositoryProvider`.
   final InventoryItemRequestRepository? itemRequestRepository;
+
+  /// Tab yang dibuka begitu tersedia (mis. HOD Approval dari banner
+  /// Approvals waiting). Bila tab itu tidak tampil untuk user ini, layar
+  /// tetap di Request.
+  final ItemRequestTab initialTab;
 
   @override
   State<ItemRequestScreen> createState() =>
       _ItemRequestScreenState();
 }
 
+enum ItemRequestTab { request, hod, verification }
+
 class _ItemRequestScreenState extends State<ItemRequestScreen> {
   late final InventoryItemRequestRepository _itemRequests;
   late final ItemRequestListBloc _listBloc;
   late final ItemRequestVerificationBloc _verifyBloc;
+  late final ItemRequestVerificationBloc _hodBloc;
+  final List<StreamSubscription<ItemRequestVerificationState>> _queueSubs = [];
 
   final _searchController = TextEditingController();
   String _query = '';
-  int _tabIndex = 0;
+  ItemRequestTab _tab = ItemRequestTab.request;
+
+  /// [ItemRequestScreen.initialTab] yang belum dibuka karena tabnya belum
+  /// diketahui tampil atau tidak.
+  ItemRequestTab? _pendingInitialTab;
 
   /// Menunda permintaan ke server sampai pengguna berhenti mengetik.
   Timer? _searchDebounce;
@@ -75,6 +92,10 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
   /// Barang dari `options` menurut id, untuk daftar store di dialog Approve.
   /// Null = options belum / gagal dimuat.
   Map<int, ItemRequestStockOption>? _itemsById;
+
+  /// Admin / Inventory Admin / QC / FAIC (`can_see_others`): melihat request
+  /// semua departemen, jadi departemen pemilik barang ditampilkan di detail.
+  bool _canSeeOthers = false;
 
   /// id request yang sedang dibatalkan; barisnya dikunci selama itu.
   final Set<int> _busyIds = {};
@@ -92,13 +113,60 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
     // Antrean baru dimuat setelah `options.permissions` diketahui (lihat
     // [_loadOptions]); user biasa tidak pernah memanggil endpoint-nya.
     _verifyBloc = ItemRequestVerificationBloc(repository: _itemRequests);
+    _hodBloc = ItemRequestVerificationBloc(
+      repository: _itemRequests,
+      queue: ItemRequestQueue.hod,
+    );
+
+    if (widget.initialTab != ItemRequestTab.request) {
+      _pendingInitialTab = widget.initialTab;
+    }
+    // Tab bar dan badge bergantung pada kedua antrean.
+    for (final bloc in [_verifyBloc, _hodBloc]) {
+      var previous = bloc.state;
+      _queueSubs.add(bloc.stream.listen((state) {
+        final changed = state.showTab != previous.showTab ||
+            state.pending != previous.pending ||
+            state.resolved != previous.resolved;
+        previous = state;
+        if (changed && mounted) setState(_syncTab);
+      }));
+    }
+  }
+
+  /// Tab yang tampil untuk user ini, urut kiri ke kanan.
+  List<ItemRequestTab> get _tabs => [
+        ItemRequestTab.request,
+        if (_hodBloc.state.showTab) ItemRequestTab.hod,
+        if (_verifyBloc.state.showTab) ItemRequestTab.verification,
+      ];
+
+  /// Buka [_pendingInitialTab] begitu tampil, dan kembali ke Request bila tab
+  /// aktif hilang (mis. server membalas 403).
+  void _syncTab() {
+    final tabs = _tabs;
+    final wanted = _pendingInitialTab;
+    if (wanted != null) {
+      final bloc = wanted == ItemRequestTab.hod ? _hodBloc : _verifyBloc;
+      if (tabs.contains(wanted)) {
+        _tab = wanted;
+        _pendingInitialTab = null;
+      } else if (bloc.state.resolved) {
+        _pendingInitialTab = null;
+      }
+    }
+    if (!tabs.contains(_tab)) _tab = ItemRequestTab.request;
   }
 
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    for (final sub in _queueSubs) {
+      sub.cancel();
+    }
     _listBloc.close();
     _verifyBloc.close();
+    _hodBloc.close();
     _searchController.dispose();
     super.dispose();
   }
@@ -117,19 +185,46 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
       setState(() {
         if (options.statuses.isNotEmpty) _statuses = options.statuses;
         _itemsById = {for (final item in options.items) item.id: item};
+        _canSeeOthers = options.permissions.canSeeOthers;
       });
-      if (options.permissions.canOpenVerification) _startVerification();
+      final permissions = options.permissions;
+      if (permissions.canOpenVerification) _startVerification();
+      if (permissions.isHod) _startHod();
+      // Bukan HOD tapi verifier: tab antrean yang ada adalah Verification.
+      if (_pendingInitialTab == ItemRequestTab.hod &&
+          !permissions.isHod &&
+          permissions.canOpenVerification) {
+        _pendingInitialTab = ItemRequestTab.verification;
+      }
+      // Antrean yang tidak dimuat tidak akan pernah tampil: lepaskan
+      // permintaan tab awal untuknya.
+      if ((_pendingInitialTab == ItemRequestTab.hod && !permissions.isHod) ||
+          (_pendingInitialTab == ItemRequestTab.verification &&
+              !permissions.canOpenVerification)) {
+        _pendingInitialTab = null;
+      }
     } on ApiException catch (e) {
       AppLogger.info('Opsi Item Request gagal dimuat: ${e.message}');
-      if (mounted) _startVerification();
+      if (mounted) _startQueuesBlind();
     } catch (e, stack) {
       AppLogger.error('Opsi Item Request gagal tak terduga', e, stack);
-      if (mounted) _startVerification();
+      if (mounted) _startQueuesBlind();
     }
+  }
+
+  /// `options` gagal: kedua antrean dicoba, server yang memutuskan (403 ->
+  /// tab disembunyikan).
+  void _startQueuesBlind() {
+    _startVerification();
+    _startHod();
   }
 
   void _startVerification() {
     _verifyBloc.add(const ItemRequestVerificationStarted());
+  }
+
+  void _startHod() {
+    _hodBloc.add(const ItemRequestVerificationStarted());
   }
 
   bool get _filtering => _query.trim().isNotEmpty || _requestFilter.isActive;
@@ -138,6 +233,9 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
   /// yang sama juga menyaring antrean Verification (di server).
   void _applyListFilter() {
     _verifyBloc.add(ItemRequestVerificationSearchChanged(_query.trim()));
+    if (_hodBloc.state.showTab) {
+      _hodBloc.add(ItemRequestVerificationSearchChanged(_query.trim()));
+    }
     _listBloc.add(ItemRequestListFilterChanged(
       ItemRequestListFilter(
         status: _requestFilter.status,
@@ -195,6 +293,9 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
     _listBloc.add(const ItemRequestListRefreshed());
     if (_verifyBloc.state.showTab) {
       _verifyBloc.add(const ItemRequestVerificationRefreshed());
+    }
+    if (_hodBloc.state.showTab) {
+      _hodBloc.add(const ItemRequestVerificationRefreshed());
     }
   }
 
@@ -281,6 +382,38 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
     ));
   }
 
+  /// Keputusan HOD atas satu LINE seragam: cukup konfirmasi, tanpa store.
+  Future<void> _decideAsHod(
+    ItemRequestEntry item, {
+    required bool approved,
+  }) async {
+    final confirmed = await showItemRequestHodDecisionDialog(
+      context,
+      item,
+      approve: approved,
+    );
+    if (!confirmed || !mounted) return;
+
+    _hodBloc.add(ItemRequestVerificationDecided(item: item, approved: approved));
+  }
+
+  /// Ketuk kartu di tab HOD Approval: detail (dengan progress), Approve /
+  /// Reject bila `can_hod_decide`.
+  void _openHodDetail(ItemRequestEntry item) {
+    showItemRequestDetailSheet(
+      context,
+      item,
+      repository: _itemRequests,
+      showDepartment: _canSeeOthers,
+      onApprove: item.canHodDecide
+          ? () => _decideAsHod(item, approved: true)
+          : null,
+      onReject: item.canHodDecide
+          ? () => _decideAsHod(item, approved: false)
+          : null,
+    );
+  }
+
   /// Store yang bisa dipilih saat approve [item]: lokasi barangnya dari
   /// `options`, disaring per ukuran untuk seragam. Null bila barangnya tidak
   /// ada di options user ini (mis. Admin meng-approve barang departemen
@@ -298,6 +431,7 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
       context,
       item,
       repository: _itemRequests,
+      showDepartment: _canSeeOthers,
       onEdit: item.canEdit ? () => _edit(item) : null,
       onCancel: item.canCancel ? () => _cancel(item) : null,
     );
@@ -311,6 +445,7 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
       context,
       item,
       repository: _itemRequests,
+      showDepartment: _canSeeOthers,
       onApprove: item.canVerify ? () => _decide(item, approved: true) : null,
       onReject: item.canVerify ? () => _decide(item, approved: false) : null,
     );
@@ -322,21 +457,25 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
         .firstWhere((s) => s.status != ItemRequestListStatus.loading);
   }
 
-  Future<void> _refreshVerifications() async {
-    _verifyBloc.add(const ItemRequestVerificationRefreshed());
-    await _verifyBloc.stream
-        .firstWhere((s) => s.status != ItemRequestVerificationStatus.loading);
-  }
+  /// Seperti [_onListScroll], untuk antrean Verification / HOD Approval.
+  bool Function(ScrollNotification) _onQueueScroll(
+    ItemRequestVerificationBloc bloc,
+  ) =>
+      (notification) {
+        if (notification.depth != 0 ||
+            notification.metrics.axis != Axis.vertical) {
+          return false;
+        }
+        if (notification.metrics.extentAfter < 300) {
+          bloc.add(const ItemRequestVerificationNextPageRequested());
+        }
+        return false;
+      };
 
-  /// Seperti [_onListScroll], untuk antrean Verification.
-  bool _onVerificationScroll(ScrollNotification notification) {
-    if (notification.depth != 0 || notification.metrics.axis != Axis.vertical) {
-      return false;
-    }
-    if (notification.metrics.extentAfter < 300) {
-      _verifyBloc.add(const ItemRequestVerificationNextPageRequested());
-    }
-    return false;
+  Future<void> _refreshQueue(ItemRequestVerificationBloc bloc) async {
+    bloc.add(const ItemRequestVerificationRefreshed());
+    await bloc.stream
+        .firstWhere((s) => s.status != ItemRequestVerificationStatus.loading);
   }
 
   /// Dekat dasar daftar -> minta halaman berikutnya. Lewat notifikasi, bukan
@@ -355,13 +494,16 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final tabs = _tabs;
+    final showTabs = tabs.length > 1;
+
     return PortalModulePage(
       title: 'Item Request',
       subtitle: 'Request items from stock and track their approval.',
       illustrationAsset: PortalCategoryPage.stationeryIllustration,
-      // Add Request hanya relevan di tab Request; di tab Verification tombol
-      // ini cuma menutupi kartu.
-      floatingActionButton: _verifyBloc.state.showTab && _tabIndex == 1
+      // Add Request hanya relevan di tab Request; di tab antrean tombol ini
+      // cuma menutupi kartu.
+      floatingActionButton: _tab != ItemRequestTab.request
           ? null
           : FloatingActionButton(
               onPressed: _addRequest,
@@ -380,49 +522,54 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildSearchRow(),
-                  BlocBuilder<ItemRequestVerificationBloc,
-                      ItemRequestVerificationState>(
-                    bloc: _verifyBloc,
-                    buildWhen: (previous, current) =>
-                        previous.showTab != current.showTab ||
-                        previous.pending != current.pending,
-                    builder: (context, state) {
-                      // Bukan verifier (atau belum diketahui): tanpa tab bar.
-                      if (!state.showTab) return const SizedBox.shrink();
-
-                      return Padding(
-                        padding: const EdgeInsets.only(top: 14),
-                        child: ItemRequestTabs(
-                          labels: const ['Request', 'Verification'],
-                          icons: const [
-                            Icons.format_list_bulleted_rounded,
-                            Icons.fact_check_outlined,
-                          ],
-                          activeIndex: _tabIndex,
-                          badgeCounts: {1: state.pending},
-                          onChanged: (i) => setState(() => _tabIndex = i),
-                        ),
-                      );
-                    },
-                  ),
+                  // Bukan verifier / HOD (atau belum diketahui): tanpa tab bar.
+                  if (showTabs)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 14),
+                      child: ItemRequestTabs(
+                        labels: [for (final t in tabs) _tabLabel(t)],
+                        icons: [for (final t in tabs) _tabIcon(t)],
+                        // Tiga tab tidak muat sebaris di HP: ikon di atas,
+                        // label di bawah.
+                        stacked: tabs.length > 2,
+                        activeIndex: tabs.indexOf(_tab),
+                        badgeCounts: {
+                          for (var i = 0; i < tabs.length; i++)
+                            if (_queueOf(tabs[i]) case final bloc?)
+                              i: bloc.state.pending,
+                        },
+                        onChanged: (i) => setState(() => _tab = tabs[i]),
+                      ),
+                    ),
                 ],
               ),
             ),
             Expanded(
-              child: BlocBuilder<ItemRequestVerificationBloc,
-                  ItemRequestVerificationState>(
-                bloc: _verifyBloc,
-                buildWhen: (previous, current) =>
-                    previous.showTab != current.showTab,
-                builder: (context, state) =>
-                    state.showTab ? _buildTabs() : _buildRequestList(),
-              ),
+              child: showTabs ? _buildTabs(tabs) : _buildRequestList(),
             ),
           ],
         ),
       ),
     );
   }
+
+  ItemRequestVerificationBloc? _queueOf(ItemRequestTab tab) => switch (tab) {
+        ItemRequestTab.request => null,
+        ItemRequestTab.hod => _hodBloc,
+        ItemRequestTab.verification => _verifyBloc,
+      };
+
+  static String _tabLabel(ItemRequestTab tab) => switch (tab) {
+        ItemRequestTab.request => 'Request',
+        ItemRequestTab.hod => 'HOD Approval',
+        ItemRequestTab.verification => 'Verification',
+      };
+
+  static IconData _tabIcon(ItemRequestTab tab) => switch (tab) {
+        ItemRequestTab.request => Icons.format_list_bulleted_rounded,
+        ItemRequestTab.hod => Icons.how_to_reg_outlined,
+        ItemRequestTab.verification => Icons.fact_check_outlined,
+      };
 
   /// Kolom search selebar layar. Toggle "My requests" ada di baris chip
   /// (lihat [ItemRequestFilterBar]), bukan lagi tombol ikon di sini.
@@ -435,41 +582,47 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
     );
   }
 
-  /// IndexedStack menjaga tab Request tetap "hidup" di belakang layar saat
-  /// pindah ke Verification, jadi posisi scroll & isi pencarian tidak reset.
-  Widget _buildTabs() {
+  /// IndexedStack menjaga tab lain tetap "hidup" di belakang layar saat
+  /// berpindah, jadi posisi scroll & isi pencarian tidak reset.
+  Widget _buildTabs(List<ItemRequestTab> tabs) {
     return IndexedStack(
-      index: _tabIndex,
+      index: tabs.indexOf(_tab),
       children: [
         // Tab tersembunyi dilepas dari scroll header, lihat
         // `PortalTabScrollScope`.
-        PortalTabScrollScope(
-          active: _tabIndex == 0,
-          child: _buildRequestList(),
-        ),
-        PortalTabScrollScope(
-          active: _tabIndex == 1,
-          child: _buildVerificationTab(),
-        ),
+        for (final tab in tabs)
+          PortalTabScrollScope(
+            active: _tab == tab,
+            child: switch (tab) {
+              ItemRequestTab.request => _buildRequestList(),
+              ItemRequestTab.hod => _buildQueueTab(_hodBloc, hod: true),
+              ItemRequestTab.verification =>
+                _buildQueueTab(_verifyBloc, hod: false),
+            },
+          ),
       ],
     );
   }
 
   /// BlocConsumer (bukan BlocBuilder) karena selain menggambar antrean, tab
   /// ini juga menampilkan snackbar hasil keputusan. IndexedStack membangun
-  /// semua tab, jadi snackbar tetap muncul walau sedang di tab Request.
-  Widget _buildVerificationTab() {
+  /// semua tab, jadi snackbar tetap muncul walau sedang di tab lain.
+  Widget _buildQueueTab(ItemRequestVerificationBloc bloc, {required bool hod}) {
     return BlocConsumer<ItemRequestVerificationBloc,
         ItemRequestVerificationState>(
-      bloc: _verifyBloc,
+      bloc: bloc,
       listenWhen: (previous, current) =>
           current.notice != null && !identical(previous.notice, current.notice),
       listener: (context, state) {
         final notice = state.notice!;
         _toast(notice.message);
-        // Approve/reject mengubah status request di daftar Request.
+        // Keputusan mengubah status di daftar Request; persetujuan HOD juga
+        // memasukkan line ke antrean Verification.
         if (!notice.isError) {
           _listBloc.add(const ItemRequestListRefreshed());
+          if (hod && _verifyBloc.state.showTab) {
+            _verifyBloc.add(const ItemRequestVerificationRefreshed());
+          }
         }
       },
       builder: (context, state) {
@@ -477,23 +630,30 @@ class _ItemRequestScreenState extends State<ItemRequestScreen> {
 
         if (state.status == ItemRequestVerificationStatus.failure) {
           return AppErrorView(
-            message: state.errorMessage ?? 'Failed to load verification requests.',
-            onRetry: () =>
-                _verifyBloc.add(const ItemRequestVerificationRefreshed()),
+            message: state.errorMessage ??
+                (hod
+                    ? 'Failed to load HOD approvals.'
+                    : 'Failed to load verification requests.'),
+            onRetry: () => bloc.add(const ItemRequestVerificationRefreshed()),
           );
         }
 
         return NotificationListener<ScrollNotification>(
-          onNotification: _onVerificationScroll,
+          onNotification: _onQueueScroll(bloc),
           child: ItemRequestVerificationTab(
+            hod: hod,
             items: state.items,
             pending: state.pending,
             busyIds: state.busyIds,
             loadingMore: state.loadingMore,
-            onRefresh: _refreshVerifications,
-            onApprove: (item) => _decide(item, approved: true),
-            onReject: (item) => _decide(item, approved: false),
-            onOpen: _openVerificationDetail,
+            onRefresh: () => _refreshQueue(bloc),
+            onApprove: (item) => hod
+                ? _decideAsHod(item, approved: true)
+                : _decide(item, approved: true),
+            onReject: (item) => hod
+                ? _decideAsHod(item, approved: false)
+                : _decide(item, approved: false),
+            onOpen: hod ? _openHodDetail : _openVerificationDetail,
           ),
         );
       },

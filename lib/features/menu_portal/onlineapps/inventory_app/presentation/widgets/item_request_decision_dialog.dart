@@ -265,6 +265,38 @@ Future<bool> showItemRequestRejectDialog(
   return confirmed == true;
 }
 
+/// Dialog konfirmasi keputusan HOD atas seragam HR & GA. Tanpa pilihan store:
+/// stok baru dipotong saat Inventory Admin meng-approve. Mengembalikan true
+/// bila HOD menekan tombol konfirmasi.
+Future<bool> showItemRequestHodDecisionDialog(
+  BuildContext context,
+  ItemRequestEntry item, {
+  required bool approve,
+}) async {
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (_) => _DecisionDialog(
+      item: item,
+      title: approve ? 'Approve as HOD?' : 'Reject as HOD?',
+      icon: approve ? Icons.check : Icons.close,
+      color: approve ? AppColors.present : AppColors.rejected,
+      background: approve ? AppColors.presentBg : AppColors.rejectedBg,
+      confirmLabel: approve ? 'Approve' : 'Reject',
+      confirmFilled: approve,
+      result: () => true,
+      extra: _StoreNote(
+        icon: Icons.info_outline_rounded,
+        text: approve
+            ? 'It moves on to the Inventory Admins of HR & GA for '
+                'verification.'
+            : 'The request is rejected and the Inventory Admins will not '
+                'see it.',
+      ),
+    ),
+  );
+  return confirmed == true;
+}
+
 /// Kerangka dialog: ikon bulat + judul, ringkasan request, [extra] opsional,
 /// lalu tombol Cancel dan konfirmasi. [result] dipanggil saat konfirmasi
 /// ditekan dan nilainya jadi hasil `showDialog`; Cancel / ketuk di luar

@@ -3,6 +3,7 @@ import '../../../../../core/network/api_config.dart';
 import '../domain/item_request_options.dart';
 import '../domain/item_request_detail.dart';
 import '../domain/item_request_entry.dart';
+import '../domain/item_request_hod.dart';
 import '../domain/item_request_line.dart';
 import '../domain/item_request_page.dart';
 
@@ -21,33 +22,40 @@ class InventoryItemRequestRepository {
   /// Bahan form + hak akses user — `GET /item-request/options`.
   ///
   /// [search] menyaring barang menurut kode atau nama di server. Kosong
-  /// berarti semua barang aktif.
+  /// berarti semua barang aktif. [departmentId] membatasi ke barang satu
+  /// departemen. Form memakai keduanya kosong dan menyaring per departemen
+  /// sendiri, jadi pindah departemen tidak perlu memuat ulang.
   ///
   /// Melempar `ApiException` bila gagal (mis. 403 untuk Daily Worker).
-  Future<ItemRequestOptions> fetchOptions({String? search}) async {
+  Future<ItemRequestOptions> fetchOptions({
+    String? search,
+    int? departmentId,
+  }) async {
     final query = search?.trim() ?? '';
-    final path = query.isEmpty
+    final params = {
+      if (query.isNotEmpty) 'search': query,
+      if (departmentId != null) 'department_id': '$departmentId',
+    };
+    final path = params.isEmpty
         ? ApiConfig.itemRequestOptions
-        : Uri(
-            path: ApiConfig.itemRequestOptions,
-            queryParameters: {'search': query},
-          ).toString();
+        : Uri(path: ApiConfig.itemRequestOptions, queryParameters: params)
+            .toString();
 
     final data = await _apiClient.get(path);
     return ItemRequestOptions.fromJson(data);
   }
 
-  /// Angka badge — `GET /item-request/pending-count` -> `data.count`.
+  /// Angka badge — `GET /item-request/pending-count`.
   ///
-  /// Untuk Inventory Admin / Reviewer / Admin: line pending yang menunggu
-  /// verifikasi (pada kategori yang boleh dikelola). Untuk akun lain: line
-  /// pending miliknya sendiri.
+  /// `count`: untuk Inventory Admin / QC / FAIC / Admin, line pending yang
+  /// menunggu verifikasi (barang departemennya); untuk akun lain, line
+  /// pending miliknya sendiri. `hod_count`: line yang menunggu user ini
+  /// sebagai HOD.
   ///
   /// Melempar `ApiException` bila gagal.
-  Future<int> fetchPendingCount() async {
+  Future<ItemRequestPendingCount> fetchPendingCount() async {
     final data = await _apiClient.get(ApiConfig.itemRequestPendingCount);
-    final count = data['count'];
-    return count is num ? count.toInt() : 0;
+    return ItemRequestPendingCount.fromJson(data);
   }
 
   /// Daftar LINE yang boleh dilihat user, request terbaru di atas —
@@ -108,6 +116,44 @@ class InventoryItemRequestRepository {
     return ItemRequestPage.fromEnvelope(envelope);
   }
 
+  /// Antrean HOD: line seragam HR & GA yang menunggu user ini sebagai HOD —
+  /// `GET /item-request/hod-verifications`. Bentuk line sama dengan
+  /// [fetchVerifications]; tiap line membawa `can_hod_decide`.
+  ///
+  /// Melempar `ApiException`; 403 untuk akun yang bukan HOD.
+  Future<ItemRequestPage> fetchHodVerifications({
+    int page = 1,
+    int perPage = 20,
+    String? search,
+  }) async {
+    final keyword = search?.trim() ?? '';
+    final path = Uri(
+      path: ApiConfig.itemRequestHodVerifications,
+      queryParameters: {
+        'page': '$page',
+        'per_page': '$perPage',
+        if (keyword.isNotEmpty) 'search': keyword,
+      },
+    ).toString();
+
+    final envelope = await _apiClient.getEnvelope(path);
+    return ItemRequestPage.fromEnvelope(envelope);
+  }
+
+  /// HOD menyetujui satu LINE — `POST /item-request/{line_id}/hod-approve`,
+  /// tanpa body. Line tetap `pending` dan pindah ke antrean Inventory Admin.
+  ///
+  /// Melempar `ApiException`; 403 bila bukan HOD departemen line itu, 422
+  /// bila line tidak lagi menunggu HOD atau milik HOD itu sendiri.
+  Future<void> hodApproveLine(int lineId) =>
+      _apiClient.postAction(ApiConfig.itemRequestLineHodApprove(lineId));
+
+  /// HOD menolak satu LINE — `POST /item-request/{line_id}/hod-reject`.
+  /// Status menjadi `rejected` ("Rejected by HOD"); Inventory Admin tidak
+  /// pernah melihatnya.
+  Future<void> hodRejectLine(int lineId) =>
+      _apiClient.postAction(ApiConfig.itemRequestLineHodReject(lineId));
+
   /// Setujui satu LINE — `POST /item-request/{line_id}/approve`, tanpa body.
   /// Jumlahnya dikurangi dari stok.
   ///
@@ -165,10 +211,17 @@ class InventoryItemRequestRepository {
   ///
   /// Melempar `ApiException` bila gagal: 422 untuk validasi (pesan pertama
   /// saja yang diambil `ApiClient`), 403 untuk Daily Worker.
-  Future<String?> submitRequest(List<ItemRequestLine> lines) async {
+  ///
+  /// [departmentId]: departemen yang dipilih di form; semua barang harus
+  /// miliknya (422 pada `items.N.item_id` bila tidak).
+  Future<String?> submitRequest(
+    List<ItemRequestLine> lines, {
+    int? departmentId,
+  }) async {
     final body = await _apiClient.postJson(
       ApiConfig.itemRequest,
       body: {
+        if (departmentId != null) 'department_id': departmentId,
         'items': [for (final line in lines) line.toJson()],
       },
     );
@@ -180,6 +233,9 @@ class InventoryItemRequestRepository {
   /// [sizeId] wajib untuk line seragam (ukurannya ikut dikirim ulang, sama
   /// dengan submit); null untuk barang biasa dan tidak dikirim.
   ///
+  /// [purpose] wajib dikirim ulang untuk seragam HR & GA: tanpa itu server
+  /// bisa menganggap line bukan untuk karyawan baru dan memindah HOD-nya.
+  ///
   /// Melempar `ApiException`; 422 "This item is no longer pending." bila
   /// line sudah diputuskan.
   Future<String?> updateLine(
@@ -188,6 +244,7 @@ class InventoryItemRequestRepository {
     required num quantity,
     required String reason,
     int? sizeId,
+    UniformPurpose? purpose,
   }) async {
     final body =
         await _apiClient.putJson(ApiConfig.itemRequestLine(lineId), body: {
@@ -195,6 +252,7 @@ class InventoryItemRequestRepository {
       'quantity': quantity,
       'reason': reason.trim(),
       if (sizeId != null) 'size_id': sizeId,
+      ...uniformPurposeJson(purpose),
     });
     return _messageOf(body);
   }

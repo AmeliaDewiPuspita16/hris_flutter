@@ -55,7 +55,13 @@ class ItemRequestStatus {
 
   bool get isPending => code == codePending;
 
+  /// Pending yang masih menunggu HOD (label server "Waiting HOD"). Diberi
+  /// warna ungu supaya beda dari pending di Inventory Admin.
+  bool get isWaitingHod =>
+      isPending && label.toUpperCase().contains('HOD');
+
   Color get color => switch (code) {
+        codePending when isWaitingHod => AppColors.violet,
         codePending => AppColors.accent,
         codeApproved => AppColors.present,
         codeRejected => AppColors.rejected,
@@ -63,6 +69,7 @@ class ItemRequestStatus {
       };
 
   Color get background => switch (code) {
+        codePending when isWaitingHod => AppColors.violetBg,
         codePending => AppColors.accentBg,
         codeApproved => AppColors.presentBg,
         codeRejected => AppColors.rejectedBg,

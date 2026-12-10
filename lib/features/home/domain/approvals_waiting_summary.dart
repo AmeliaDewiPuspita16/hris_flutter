@@ -9,6 +9,7 @@ class ApprovalsWaitingSummary {
     required this.indentVehicle,
     required this.eprocurement,
     this.hsePermit = 0,
+    this.itemRequest = 0,
   });
 
   /// Dipakai sebelum respons pertama datang / saat gagal dimuat, supaya
@@ -31,6 +32,10 @@ class ApprovalsWaitingSummary {
   /// server ke [total].
   final int hsePermit;
 
+  /// Inventory Item Request (`item_request`): termasuk seragam HR & GA yang
+  /// menunggu user ini sebagai HOD.
+  final int itemRequest;
+
   factory ApprovalsWaitingSummary.fromJson(Map<String, dynamic> json) {
     final categories = json['categories'];
     final cat = categories is Map<String, dynamic>
@@ -44,6 +49,7 @@ class ApprovalsWaitingSummary {
       indentVehicle: _readInt(cat, 'indent_vehicle'),
       eprocurement: _readInt(cat, 'eprocurement'),
       hsePermit: _readInt(cat, 'hse_permit'),
+      itemRequest: _readInt(cat, 'item_request'),
     );
   }
 

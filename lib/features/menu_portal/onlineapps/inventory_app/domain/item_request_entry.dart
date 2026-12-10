@@ -1,4 +1,5 @@
 import '../../../../../core/utils/json_value.dart';
+import 'item_request_hod.dart';
 import 'item_request_stock_option.dart';
 import 'item_request_status.dart';
 
@@ -34,6 +35,10 @@ class ItemRequestEntry {
     this.locationStock,
     this.department,
     this.forNewEmployee = false,
+    this.forDamaged = false,
+    this.hodApproval,
+    this.progress = const [],
+    this.canHodDecide = false,
     this.autoApproved = false,
     this.approvedBy,
     this.approvedAt,
@@ -103,6 +108,23 @@ class ItemRequestEntry {
 
   /// Line untuk karyawan baru (ditandai Recruitment).
   final bool forNewEmployee;
+
+  /// Seragam HR & GA pengganti yang rusak (`for_damaged`): menunggu HOD
+  /// departemen requester dulu.
+  final bool forDamaged;
+
+  /// Persetujuan HOD (`hod_approval`); null bila line tidak butuh HOD.
+  final ItemRequestHodApproval? hodApproval;
+
+  /// Langkah alur persetujuan (`progress`, hanya di detail line). Kosong di
+  /// daftar.
+  final List<ItemRequestProgressStep> progress;
+
+  /// Boleh di-approve / reject oleh user ini sebagai HOD (`can_hod_decide`).
+  final bool canHodDecide;
+
+  /// Line masih menunggu keputusan HOD.
+  bool get waitingHod => status.isPending && hodApproval?.isPending == true;
 
   /// True bila line langsung disetujui saat diajukan (requester adalah
   /// Inventory Admin yang mengurus kategorinya dan stok cukup).
@@ -244,6 +266,10 @@ class ItemRequestEntry {
           ? textOrNull((item['department'] as Map<String, dynamic>)['name'])
           : textOrNull(item['department']),
       forNewEmployee: json['for_new_employee'] == true,
+      forDamaged: json['for_damaged'] == true,
+      hodApproval: ItemRequestHodApproval.tryParse(json['hod_approval']),
+      progress: ItemRequestProgressStep.listFrom(json['progress']),
+      canHodDecide: json['can_hod_decide'] == true,
       autoApproved: json['auto_approved'] == true,
       // Belum teramati: bisa teks nama atau objek {id, name}.
       approvedBy: json['approved_by'] is Map<String, dynamic>

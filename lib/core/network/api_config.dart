@@ -189,6 +189,19 @@ class ApiConfig {
   static String itemRequestLineCancel(int lineId) =>
       '$itemRequest/$lineId/cancel';
 
+  /// Antrean HOD (role `hod`): line seragam HR & GA yang menunggu HOD ini
+  /// sebelum masuk antrean Inventory Admin (`search`, `page`, `per_page`).
+  /// Bentuknya sama dengan [itemRequestVerifications]. 403 untuk non-HOD.
+  static const String itemRequestHodVerifications =
+      '$itemRequest/hod-verifications';
+
+  /// Keputusan HOD atas satu line (POST, tanpa body). Approve meneruskan line
+  /// ke antrean Inventory Admin (status tetap `pending`); reject menolaknya.
+  static String itemRequestLineHodApprove(int lineId) =>
+      '$itemRequest/$lineId/hod-approve';
+  static String itemRequestLineHodReject(int lineId) =>
+      '$itemRequest/$lineId/hod-reject';
+
   /// ___________________________INVENTORY > STOCK OPNAME___________________________
   /// Stock opname Estate Building.
   ///

@@ -23,11 +23,16 @@ class ItemRequestVerificationCard extends StatelessWidget {
     required this.onApprove,
     required this.onReject,
     this.onTap,
+    this.canDecide,
   });
 
   final ItemRequestEntry item;
   final VoidCallback onApprove;
   final VoidCallback onReject;
+
+  /// Tombol Approve / Reject tampil? Null = `item.canVerify` (antrean
+  /// Inventory); tab HOD Approval mengisi `item.canHodDecide`.
+  final bool? canDecide;
 
   /// Ketuk kartu: buka halaman detail.
   final VoidCallback? onTap;
@@ -63,6 +68,10 @@ class ItemRequestVerificationCard extends StatelessWidget {
                       requester: item.requesterName,
                       isMine: item.isMine,
                     ),
+                    if (item.forNewEmployee || item.forDamaged) ...[
+                      const SizedBox(height: 6),
+                      ItemRequestPurposeChip(item: item),
+                    ],
                     const SizedBox(height: 6),
                     Text(
                       item.reasonLabel,
@@ -100,7 +109,7 @@ class ItemRequestVerificationCard extends StatelessWidget {
           ),
           // Reviewer hanya melihat antrean; tombol mengikuti `can_verify`
           // dari server.
-          if (item.canVerify) ...[
+          if (canDecide ?? item.canVerify) ...[
           const SizedBox(height: 12),
           Row(
             children: [

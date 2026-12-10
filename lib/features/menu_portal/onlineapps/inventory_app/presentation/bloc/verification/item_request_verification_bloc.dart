@@ -3,11 +3,21 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../../../../core/logging/app_logger.dart';
 import '../../../../../../../core/network/api_exception.dart';
 import '../../../data/inventory_item_request_repository.dart';
+import '../../../domain/item_request_page.dart';
 import 'item_request_verification_event.dart';
 import 'item_request_verification_state.dart';
 
-/// Tab "Verification": memuat antrean LINE pending halaman demi halaman dan
-/// mengirim keputusan Approve/Reject.
+/// Antrean mana yang dipegang satu [ItemRequestVerificationBloc].
+enum ItemRequestQueue {
+  /// Tab "Verification": Inventory Admin / Admin / QC / FAIC.
+  inventory,
+
+  /// Tab "HOD Approval": seragam HR & GA yang menunggu HOD.
+  hod,
+}
+
+/// Tab "Verification" (atau "HOD Approval", lihat [queue]): memuat antrean
+/// LINE pending halaman demi halaman dan mengirim keputusan Approve/Reject.
 ///
 /// Layar sebaiknya memulai bloc ini hanya bila `options.permissions`
 /// mengizinkan (`canOpenVerification`). Bila server tetap menolak (401/403)
@@ -15,9 +25,10 @@ import 'item_request_verification_state.dart';
 /// menyembunyikan tabnya.
 class ItemRequestVerificationBloc
     extends Bloc<ItemRequestVerificationEvent, ItemRequestVerificationState> {
-  ItemRequestVerificationBloc(
-      {required InventoryItemRequestRepository repository})
-      : _repository = repository,
+  ItemRequestVerificationBloc({
+    required InventoryItemRequestRepository repository,
+    this.queue = ItemRequestQueue.inventory,
+  })  : _repository = repository,
         super(const ItemRequestVerificationState()) {
     on<ItemRequestVerificationStarted>(_onLoad);
     on<ItemRequestVerificationRefreshed>(_onLoad);
@@ -27,6 +38,15 @@ class ItemRequestVerificationBloc
   }
 
   final InventoryItemRequestRepository _repository;
+  final ItemRequestQueue queue;
+
+  bool get _isHod => queue == ItemRequestQueue.hod;
+
+  Future<ItemRequestPage> _fetch(int page) => _isHod
+      ? _repository.fetchHodVerifications(
+          page: page, perPage: _perPage, search: _search)
+      : _repository.fetchVerifications(
+          page: page, perPage: _perPage, search: _search);
 
   static const _perPage = 20;
   static const _unexpected = 'An unexpected error occurred. Please try again';
@@ -69,8 +89,7 @@ class ItemRequestVerificationBloc
     ));
 
     try {
-      final page = await _repository.fetchVerifications(
-          page: 1, perPage: _perPage, search: _search);
+      final page = await _fetch(1);
       final pending = await _pendingCount(fallback: page.meta.total);
       if (token != _requestToken) return;
 
@@ -116,7 +135,8 @@ class ItemRequestVerificationBloc
   /// sama dengan natrean penuh.
   Future<int> _pendingCount({required int fallback}) async {
     try {
-      return await _repository.fetchPendingCount();
+      final counts = await _repository.fetchPendingCount();
+      return _isHod ? counts.hodCount : counts.count;
     } catch (e) {
       AppLogger.info('pending-count verifikasi gagal dimuat: $e');
       return _search.isEmpty ? fallback : state.pending;
@@ -139,11 +159,7 @@ class ItemRequestVerificationBloc
     emit(state.copyWith(loadingMore: true));
 
     try {
-      final page = await _repository.fetchVerifications(
-        page: state.meta.currentPage + 1,
-        perPage: _perPage,
-        search: _search,
-      );
+      final page = await _fetch(state.meta.currentPage + 1);
       if (token != _requestToken) return;
 
       // Antrean bergeser saat ada yang diputuskan di sela-sela halaman,
@@ -181,7 +197,11 @@ class ItemRequestVerificationBloc
     emit(state.copyWith(busyIds: {...state.busyIds, item.id}));
 
     try {
-      if (event.approved) {
+      if (_isHod) {
+        event.approved
+            ? await _repository.hodApproveLine(item.id)
+            : await _repository.hodRejectLine(item.id);
+      } else if (event.approved) {
         await _repository.approveLine(
           item.id,
           storeLocationId: event.store?.storeLocationId,
@@ -197,9 +217,12 @@ class ItemRequestVerificationBloc
         pending: state.pending > 0 ? state.pending - 1 : 0,
         busyIds: Set.of(state.busyIds)..remove(item.id),
         notice: ItemRequestVerificationNotice(
-          message: event.approved
-              ? '${item.code} · ${item.itemName} approved'
-              : '${item.code} · ${item.itemName} rejected',
+          message: switch ((event.approved, _isHod)) {
+            (true, true) =>
+              '${item.code} · ${item.itemName} approved, sent to Inventory',
+            (true, false) => '${item.code} · ${item.itemName} approved',
+            (false, _) => '${item.code} · ${item.itemName} rejected',
+          },
           isError: false,
         ),
       ));
@@ -218,7 +241,8 @@ class ItemRequestVerificationBloc
       ));
 
       // Line sudah diputuskan orang lain: antrean di layar sudah basi.
-      if (e.message.toLowerCase().contains('no longer pending')) {
+      // ("no longer pending" / "no longer waiting for HOD approval").
+      if (e.message.toLowerCase().contains('no longer')) {
         add(const ItemRequestVerificationRefreshed());
       }
     } catch (e, stack) {

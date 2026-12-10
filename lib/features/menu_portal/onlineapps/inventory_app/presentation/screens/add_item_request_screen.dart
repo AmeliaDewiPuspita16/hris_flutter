@@ -11,6 +11,7 @@ import '../../data/inventory_item_request_repository.dart';
 import '../../domain/item_request_stock_option.dart';
 import '../../domain/item_request_entry.dart';
 import '../../domain/item_request_line.dart';
+import '../../domain/item_request_options.dart';
 import '../widgets/item_request_size_picker_sheet.dart';
 import '../widgets/item_request_stock_picker_sheet.dart';
 
@@ -29,6 +30,13 @@ import '../widgets/item_request_stock_picker_sheet.dart';
 ///
 /// Galat validasi tampil di bawah kolomnya (setelah Save pertama kali
 /// ditekan), bukan lagi lewat snackbar satu per satu.
+///
+/// Seperti form web:
+/// - **Department** (mode tambah): barang yang bisa dipilih hanya milik
+///   departemen itu. Pilihannya departemen sendiri + HR & GA.
+/// - **Seragam HR & GA** (kategori UNIF): Recruitment memilih satu dari dua
+///   checkbox New Employee / Damaged; akun lain tanpa checkbox, otomatis
+///   Damaged. Keduanya melewati HOD dulu sebelum Inventory Admin.
 class AddItemRequestScreen extends StatefulWidget {
   const AddItemRequestScreen(
       {super.key, required this.repository, this.initialItem, this.onOutdated});
@@ -53,6 +61,10 @@ class _LineForm {
 
   /// Wajib bila [item] seragam (`usesSizes`); null untuk barang biasa.
   ItemRequestSize? size;
+
+  /// Alasan seragam HR & GA (New Employee / Damaged); null untuk barang lain
+  /// atau selama Recruitment belum mencentang.
+  UniformPurpose? purpose;
   final quantity = TextEditingController();
   final reason = TextEditingController();
   final key = GlobalKey();
@@ -74,6 +86,14 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
   bool _itemsLoading = false;
   String? _itemsError;
 
+  /// Pilihan kolom Department; kosong = server lama tanpa `departments`, kolom
+  /// disembunyikan dan barang tidak disaring.
+  List<ItemRequestDepartment> _departments = const [];
+  ItemRequestDepartment? _department;
+
+  /// Recruitment: dua checkbox New Employee / Damaged untuk seragam HR & GA.
+  bool _canMarkNewEmployee = false;
+
   bool _submitting = false;
 
   /// Galat per kolom baru ditampilkan setelah Save ditekan sekali.
@@ -93,6 +113,8 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
       line.quantity.text = formatInventoryQuantity(initial.quantity);
       line.reason.text = initial.hasReason ? initial.description : '';
       line.size = initial.size;
+      // Alasan seragam tidak bisa diubah di sini; dikirim ulang apa adanya.
+      line.purpose = _purposeOf(initial);
       _lines.add(line);
     } else {
       _lines.add(_LineForm());
@@ -118,7 +140,12 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
     try {
       final options = await _repository.fetchOptions();
       if (!mounted) return;
-      setState(() => _items = options.items);
+      setState(() {
+        _items = options.items;
+        _departments = options.departments;
+        _department ??= options.initialDepartment;
+        _canMarkNewEmployee = options.permissions.canMarkNewEmployee;
+      });
     } on ApiException catch (e) {
       if (!mounted) return;
       setState(() => _itemsError = e.message);
@@ -131,6 +158,106 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
     }
   }
 
+  /// Alasan seragam line yang sudah ada; null bila bukan seragam HR & GA.
+  static UniformPurpose? _purposeOf(ItemRequestEntry entry) {
+    if (entry.forNewEmployee) return UniformPurpose.newEmployee;
+    if (entry.forDamaged || entry.hodApproval != null) {
+      return UniformPurpose.damaged;
+    }
+    return null;
+  }
+
+  /// Departemen HR & GA: kode `08` di `departments`, atau (bila server tidak
+  /// mengirim kodenya) dari namanya.
+  bool _isHrga(int? departmentId, String? departmentName) {
+    for (final d in _departments) {
+      if (d.id == departmentId && d.code != null) return d.isHrga;
+    }
+    final name = (departmentName ?? '').toUpperCase().replaceAll(' ', '');
+    return name.contains('HR&GA') || name.contains('HRGA');
+  }
+
+  /// Baris ini butuh alasan seragam (New Employee / Damaged)?
+  bool _needsPurpose(_LineForm line) {
+    if (_isEdit) return line.purpose != null;
+    final item = line.item;
+    return item != null &&
+        item.isUniform &&
+        _isHrga(item.departmentId, item.departmentName);
+  }
+
+  /// Barang yang bisa dipilih: milik departemen terpilih saja.
+  List<ItemRequestStockOption> get _departmentItems {
+    final department = _department;
+    if (department == null) return _items;
+    return _items
+        .where((i) => i.departmentId == null || i.departmentId == department.id)
+        .toList();
+  }
+
+  Future<void> _pickDepartment() async {
+    if (_submitting || _isEdit || _departments.isEmpty) return;
+
+    final picked = await showModalBottomSheet<ItemRequestDepartment>(
+      context: context,
+      backgroundColor: AppColors.card,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 8),
+              child: Text('Department', style: AppTextStyles.sectionTitle),
+            ),
+            for (final d in _departments)
+              ListTile(
+                leading: Icon(
+                  d.isOwn ? Icons.apartment_rounded : Icons.public_rounded,
+                  color: AppColors.textMid,
+                ),
+                title: Text(d.label, style: AppTextStyles.body),
+                subtitle: Text(
+                  d.isOwn ? 'Your department' : 'Open to every department',
+                  style: AppTextStyles.caption,
+                ),
+                trailing: d.id == _department?.id
+                    ? Icon(Icons.check_rounded, color: AppColors.primaryText)
+                    : null,
+                onTap: () => Navigator.of(context).pop(d),
+              ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+    if (picked == null || !mounted || picked.id == _department?.id) return;
+
+    // Barang departemen lama tidak boleh ikut terkirim (server menolak 422).
+    var cleared = 0;
+    setState(() {
+      _department = picked;
+      for (final line in _lines) {
+        final item = line.item;
+        if (item != null &&
+            item.departmentId != null &&
+            item.departmentId != picked.id) {
+          line
+            ..item = null
+            ..size = null
+            ..purpose = null;
+          cleared++;
+        }
+      }
+    });
+    if (cleared > 0) {
+      _toast('Items of the previous department were removed.');
+    }
+  }
+
   Future<void> _pickItem(_LineForm line) async {
     if (_submitting || _isEdit) return;
 
@@ -138,14 +265,20 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
       _toast('Items are still loading, please wait.');
       return;
     }
-    if (_items.isEmpty) {
+    if (_departments.isNotEmpty && _department == null) {
+      _toast('Select a department first.');
+      await _pickDepartment();
+      if (_department == null || !mounted) return;
+    }
+    final items = _departmentItems;
+    if (items.isEmpty) {
       _toast(_itemsError ?? 'No items available.');
       return;
     }
 
     final picked = await ItemRequestStockPickerSheet.show(
       context,
-      items: _items,
+      items: items,
       selectedId: line.item?.id,
       // Server menolak barang dobel dalam satu request. Seragam boleh
       // muncul lagi asal ukurannya beda, jadi tidak ikut dikunci di sini.
@@ -158,8 +291,15 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
     if (picked == null || !mounted) return;
 
     setState(() {
-      if (picked.id != line.item?.id) line.size = null;
+      if (picked.id != line.item?.id) {
+        line.size = null;
+        line.purpose = null;
+      }
       line.item = picked;
+      // Selain Recruitment, seragam HR & GA selalu Damaged (tanpa checkbox).
+      if (_needsPurpose(line) && !_canMarkNewEmployee) {
+        line.purpose = UniformPurpose.damaged;
+      }
     });
 
     if (!picked.usesSizes || line.size != null) return;
@@ -251,11 +391,16 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
     final reason =
         line.reason.text.trim().isEmpty ? 'Please enter a reason.' : null;
 
+    final purpose = _needsPurpose(line) && line.purpose == null
+        ? 'Tick New Employee or Damaged.'
+        : null;
+
     return _LineErrors(
       item: item,
       size: size,
       quantity: quantity,
       reason: reason,
+      purpose: purpose,
     );
   }
 
@@ -296,6 +441,15 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
     if (_submitting) return;
 
     setState(() => _showErrors = true);
+    if (!_isEdit && _departments.isNotEmpty && _department == null) {
+      _toast('Please select a department.');
+      _scrollController.animateTo(
+        0,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOut,
+      );
+      return;
+    }
     final invalid = _firstInvalidLine;
     if (invalid != -1) {
       _toast('Please check the highlighted fields.');
@@ -314,17 +468,22 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
           quantity: parseInventoryQuantity(line.quantity.text)!,
           reason: line.reason.text,
           sizeId: widget.initialItem!.size?.id,
+          purpose: line.purpose,
         );
       } else {
-        message = await _repository.submitRequest([
-          for (final line in _lines)
-            ItemRequestLine(
-              itemId: line.item!.id,
-              quantity: parseInventoryQuantity(line.quantity.text)!,
-              reason: line.reason.text,
-              sizeId: line.size?.id,
-            ),
-        ]);
+        message = await _repository.submitRequest(
+          [
+            for (final line in _lines)
+              ItemRequestLine(
+                itemId: line.item!.id,
+                quantity: parseInventoryQuantity(line.quantity.text)!,
+                reason: line.reason.text,
+                sizeId: line.size?.id,
+                purpose: _needsPurpose(line) ? line.purpose : null,
+              ),
+          ],
+          departmentId: _department?.id,
+        );
       }
       if (!mounted) return;
       Navigator.of(context).pop(
@@ -400,6 +559,10 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               children: [
                 if (_itemsError != null) _buildItemsError(),
+                if (!_isEdit && _departments.isNotEmpty) ...[
+                  _buildDepartmentCard(),
+                  const SizedBox(height: 14),
+                ],
                 for (var i = 0; i < _lines.length; i++) ...[
                   _buildLineCard(_lines[i], i),
                   const SizedBox(height: 14),
@@ -506,6 +669,108 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  /// Kolom Department di atas baris barang, seperti form web.
+  Widget _buildDepartmentCard() {
+    final department = _department;
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: AppColors.card,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x0F000000),
+            blurRadius: 16,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const FieldLabelRow(label: 'Department', required: true),
+          _SelectField(
+            title: department?.label,
+            subtitle: department == null
+                ? ''
+                : (department.isOwn
+                    ? 'Your department'
+                    : 'Open to every department'),
+            hint: 'Select department',
+            error: _showErrors && department == null
+                ? 'Please select a department.'
+                : null,
+            onTap: _pickDepartment,
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Only this department\'s items are listed. You can request '
+            'your own department\'s items and HR & GA\'s.',
+            style: AppTextStyles.caption
+                .copyWith(color: AppColors.textMuted, height: 1.4),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Alasan seragam HR & GA di atas kolom Reason.
+  ///
+  /// Recruitment: dua checkbox (pilih satu). Akun lain / mode edit: catatan
+  /// saja, nilainya sudah ditentukan.
+  Widget _buildPurpose(_LineForm line, String? error) {
+    final editable = !_isEdit && _canMarkNewEmployee;
+
+    if (!editable) {
+      final newEmployee = line.purpose == UniformPurpose.newEmployee;
+      return _PurposeNote(
+        text: newEmployee
+            ? 'For a new employee: the HOD of HR & GA approves it first, '
+                'then the Inventory Admins.'
+            : 'Replaces a damaged uniform: your HOD approves it first, then '
+                'the Inventory Admins.',
+      );
+    }
+
+    void toggle(UniformPurpose value) {
+      if (_submitting) return;
+      setState(() => line.purpose = line.purpose == value ? null : value);
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            _PurposeOption(
+              label: 'New Employee',
+              selected: line.purpose == UniformPurpose.newEmployee,
+              onTap: () => toggle(UniformPurpose.newEmployee),
+            ),
+            _PurposeOption(
+              label: 'Damaged',
+              selected: line.purpose == UniformPurpose.damaged,
+              onTap: () => toggle(UniformPurpose.damaged),
+            ),
+          ],
+        ),
+        const SizedBox(height: 6),
+        Text(
+          error ??
+              'Tick one: the uniform is for a new employee (HOD of HR & GA '
+                  'approves), or replaces a damaged one (your HOD approves).',
+          style: AppTextStyles.caption.copyWith(
+            height: 1.4,
+            color: error != null ? AppColors.rejected : AppColors.textMuted,
+          ),
+        ),
+      ],
     );
   }
 
@@ -708,6 +973,10 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
           ],
           const SizedBox(height: 18),
           const FieldLabelRow(label: 'Reason', required: true),
+          if (_needsPurpose(line)) ...[
+            _buildPurpose(line, errors.purpose),
+            const SizedBox(height: 10),
+          ],
           TextField(
             controller: line.reason,
             enabled: !_submitting,
@@ -733,15 +1002,117 @@ class _AddItemRequestScreenState extends State<AddItemRequestScreen> {
 
 /// Galat per kolom untuk satu baris isian; null = sah.
 class _LineErrors {
-  const _LineErrors({this.item, this.size, this.quantity, this.reason});
+  const _LineErrors({
+    this.item,
+    this.size,
+    this.quantity,
+    this.reason,
+    this.purpose,
+  });
 
   final String? item;
   final String? size;
   final String? quantity;
   final String? reason;
 
+  /// Seragam HR & GA tanpa centang New Employee / Damaged (Recruitment).
+  final String? purpose;
+
   bool get any =>
-      item != null || size != null || quantity != null || reason != null;
+      item != null ||
+      size != null ||
+      quantity != null ||
+      reason != null ||
+      purpose != null;
+}
+
+/// Satu checkbox alasan seragam ("New Employee" / "Damaged").
+class _PurposeOption extends StatelessWidget {
+  const _PurposeOption({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: selected ? AppColors.primaryLight : AppColors.bg,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(
+          color: selected ? AppColors.primaryMidText : AppColors.border,
+        ),
+      ),
+      child: InkWell(
+        customBorder:
+            RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(6, 2, 14, 2),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Checkbox(
+                value: selected,
+                onChanged: (_) => onTap(),
+                visualDensity: VisualDensity.compact,
+              ),
+              Text(
+                label,
+                style: AppTextStyles.body.copyWith(
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Keterangan alasan seragam yang sudah ditentukan (tanpa checkbox).
+class _PurposeNote extends StatelessWidget {
+  const _PurposeNote({required this.text});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: AppColors.neutralBg,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              Icons.info_outline_rounded,
+              size: 15,
+              color: AppColors.textMid,
+            ),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: AppTextStyles.caption
+                  .copyWith(color: AppColors.textMid, height: 1.4),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// Kolom pilihan barang: tampak seperti field, membuka sheet saat diketuk.

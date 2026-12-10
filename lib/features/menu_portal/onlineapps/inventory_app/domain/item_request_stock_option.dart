@@ -12,6 +12,9 @@ class ItemRequestStockOption {
     this.stock,
     this.imageUrl,
     this.category,
+    this.subCategory,
+    this.departmentId,
+    this.departmentName,
     this.subtext,
     this.usesSizes = false,
     this.sizes = const [],
@@ -36,6 +39,18 @@ class ItemRequestStockOption {
 
   /// Nama kategori barang.
   final String? category;
+  final String? subCategory;
+
+  /// Departemen pemilik barang (`department` {id, name}): Inventory Admin
+  /// departemen inilah yang memutuskan line-nya.
+  final int? departmentId;
+  final String? departmentName;
+
+  /// Kategori seragam (UNIF). Seragam HR & GA butuh alasan New Employee /
+  /// Damaged dan melewati HOD dulu. Dibaca dari nama kategori (server tidak
+  /// mengirim kode kategori) atau dari `uses_sizes`.
+  bool get isUniform =>
+      usesSizes || (category?.toUpperCase().contains('UNIF') ?? false);
 
   /// Departemen Inventory Admin yang mengurus barang ini (dan store yang
   /// memegang stok terbanyak), dari `subtext`.
@@ -88,6 +103,13 @@ class ItemRequestStockOption {
       stock: _optionalNum(json['stock']),
       imageUrl: textOrNull(json['image_url']),
       category: textOrNull(json['category']),
+      subCategory: textOrNull(json['sub_category']),
+      departmentId: json['department'] is Map<String, dynamic>
+          ? _optionalNum((json['department'] as Map)['id'])?.toInt()
+          : null,
+      departmentName: json['department'] is Map<String, dynamic>
+          ? textOrNull((json['department'] as Map)['name'])
+          : textOrNull(json['department']),
       subtext: textOrNull(json['subtext']),
       usesSizes: json['uses_sizes'] == true,
       sizes: (json['sizes'] as List<dynamic>? ?? const [])

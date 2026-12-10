@@ -6,6 +6,7 @@ import '../../../../../../core/theme/app_text_styles.dart';
 import '../../data/inventory_item_request_repository.dart';
 import '../../domain/item_request_detail.dart';
 import '../../domain/item_request_entry.dart';
+import '../../domain/item_request_hod.dart';
 import '../../domain/item_request_status.dart';
 import 'item_request_action_button.dart';
 import 'item_request_parts.dart';
@@ -26,6 +27,7 @@ Future<void> showItemRequestDetailSheet(
   BuildContext context,
   ItemRequestEntry item, {
   InventoryItemRequestRepository? repository,
+  bool showDepartment = false,
   VoidCallback? onEdit,
   VoidCallback? onCancel,
   VoidCallback? onApprove,
@@ -38,6 +40,7 @@ Future<void> showItemRequestDetailSheet(
     builder: (_) => ItemRequestDetailSheet(
       item: item,
       repository: repository,
+      showDepartment: showDepartment,
       onEdit: onEdit,
       onCancel: onCancel,
       onApprove: onApprove,
@@ -51,6 +54,7 @@ class ItemRequestDetailSheet extends StatefulWidget {
     super.key,
     required this.item,
     this.repository,
+    this.showDepartment = false,
     this.onEdit,
     this.onCancel,
     this.onApprove,
@@ -61,6 +65,11 @@ class ItemRequestDetailSheet extends StatefulWidget {
 
   /// Null = jangan memuat apa pun, tampilkan [item] apa adanya.
   final InventoryItemRequestRepository? repository;
+
+  /// Chip departemen pemilik barang. Hanya untuk yang melihat request semua
+  /// departemen (Admin / QC / FAIC); web tidak menampilkannya, dan untuk user
+  /// biasa departemennya sudah dipilihnya sendiri di form.
+  final bool showDepartment;
   final VoidCallback? onEdit;
   final VoidCallback? onCancel;
   final VoidCallback? onApprove;
@@ -240,8 +249,26 @@ class _ItemRequestDetailSheetState extends State<ItemRequestDetailSheet> {
                       ],
                     ),
                     const SizedBox(height: 12),
-                    _ItemSection(item: item, loading: _loading),
+                    _ItemSection(
+                      item: item,
+                      loading: _loading,
+                      showDepartment: widget.showDepartment,
+                    ),
                     const SizedBox(height: 12),
+                    // Alur persetujuan (hanya dari detail line).
+                    if (item.progress.isNotEmpty) ...[
+                      _Section(
+                        title: 'Approval progress',
+                        children: [
+                          for (var i = 0; i < item.progress.length; i++)
+                            _ProgressStep(
+                              step: item.progress[i],
+                              last: i == item.progress.length - 1,
+                            ),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     // Request yang sama bisa berisi beberapa barang.
                     if (_lines.length > 1) ...[
                       _Section(
@@ -411,7 +438,13 @@ class _TextBox extends StatelessWidget {
 /// departemen / ukuran / karyawan baru), tiga angka (diminta, stok total,
 /// stok di store), lalu store asal barang.
 class _ItemSection extends StatelessWidget {
-  const _ItemSection({required this.item, required this.loading});
+  const _ItemSection({
+    required this.item,
+    required this.loading,
+    this.showDepartment = false,
+  });
+
+  final bool showDepartment;
 
   final ItemRequestEntry item;
 
@@ -429,7 +462,7 @@ class _ItemSection extends StatelessWidget {
       if (item.category != null) item.category!,
     ].join(' · ');
     final size = item.size;
-    final department = item.department;
+    final department = showDepartment ? item.department : null;
 
     return _Section(
       title: 'Item',
@@ -464,7 +497,10 @@ class _ItemSection extends StatelessWidget {
             ),
           ],
         ),
-        if (department != null || size != null || item.forNewEmployee) ...[
+        if (department != null ||
+            size != null ||
+            item.forNewEmployee ||
+            item.forDamaged) ...[
           const SizedBox(height: 10),
           Wrap(
             spacing: 6,
@@ -490,6 +526,13 @@ class _ItemSection extends StatelessWidget {
                   text: 'For new employee',
                   color: AppColors.accent,
                   background: AppColors.accentBg,
+                ),
+              if (item.forDamaged && !item.forNewEmployee)
+                _InfoChip(
+                  icon: Icons.report_gmailerrorred_rounded,
+                  text: 'Damaged',
+                  color: AppColors.rejected,
+                  background: AppColors.rejectedBg,
                 ),
             ],
           ),
@@ -822,5 +865,115 @@ class _LineRow extends StatelessWidget {
         ],
       ),
     );
+  }
+}
+
+/// Satu langkah timeline "Approval progress": bulatan status, garis ke
+/// langkah berikutnya, judul, catatan, lalu "oleh · kapan".
+class _ProgressStep extends StatelessWidget {
+  const _ProgressStep({required this.step, required this.last});
+
+  final ItemRequestProgressStep step;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final (IconData? icon, Color color, Color background) = switch (step) {
+      _ when step.isDone =>
+        (Icons.check_rounded, AppColors.present, AppColors.presentBg),
+      _ when step.isRejected =>
+        (Icons.close_rounded, AppColors.rejected, AppColors.rejectedBg),
+      _ when step.isCurrent =>
+        (Icons.schedule_rounded, AppColors.accent, AppColors.accentBg),
+      _ => (null, AppColors.textMuted, AppColors.neutralBg),
+    };
+    final upcoming = icon == null;
+
+    final meta = [
+      if (step.by != null) step.by!,
+      if (step.at != null) _dateLabel(step.at!),
+    ].join(' · ');
+
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SizedBox(
+            width: 24,
+            child: Column(
+              children: [
+                Container(
+                  width: 24,
+                  height: 24,
+                  decoration: BoxDecoration(
+                    color: background,
+                    shape: BoxShape.circle,
+                    border: upcoming
+                        ? Border.all(color: AppColors.border, width: 1.5)
+                        : null,
+                  ),
+                  child: upcoming ? null : Icon(icon, size: 14, color: color),
+                ),
+                if (!last)
+                  Expanded(
+                    child: Container(
+                      width: 2,
+                      margin: const EdgeInsets.symmetric(vertical: 2),
+                      color: step.isDone ? AppColors.present : AppColors.border,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Padding(
+              padding: EdgeInsets.only(top: 2, bottom: last ? 12 : 16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    step.title,
+                    style: AppTextStyles.body.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: upcoming ? AppColors.textMuted : AppColors.text,
+                    ),
+                  ),
+                  if (step.note != null) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      step.note!,
+                      style: AppTextStyles.caption.copyWith(
+                        height: 1.4,
+                        color: step.isRejected ? AppColors.rejected : null,
+                      ),
+                    ),
+                  ],
+                  if (meta.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(
+                      meta,
+                      style: AppTextStyles.caption
+                          .copyWith(color: AppColors.textMuted, fontSize: 11),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// "11 Dec 2026 09:30"
+  static String _dateLabel(DateTime d) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    String two(int n) => n.toString().padLeft(2, '0');
+    return '${two(d.day)} ${months[d.month - 1]} ${d.year} '
+        '${two(d.hour)}:${two(d.minute)}';
   }
 }

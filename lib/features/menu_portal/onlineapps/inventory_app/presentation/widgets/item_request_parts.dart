@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../../../../core/theme/app_colors.dart';
 import '../../../../../../core/theme/app_text_styles.dart';
+import '../../domain/item_request_entry.dart';
 import '../../domain/item_request_status.dart';
 
 /// Potongan kecil yang dipakai bersama oleh kartu request
@@ -256,6 +257,60 @@ class ItemRequestYouBadge extends StatelessWidget {
           fontWeight: FontWeight.w700,
           color: AppColors.primaryMidText,
         ),
+      ),
+    );
+  }
+}
+
+/// Chip kecil alasan seragam HR & GA: "Damaged" (merah) atau "New employee"
+/// (emas). Kosong untuk line lain.
+class ItemRequestPurposeChip extends StatelessWidget {
+  const ItemRequestPurposeChip({super.key, required this.item});
+
+  final ItemRequestEntry item;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!item.forNewEmployee && !item.forDamaged) {
+      return const SizedBox.shrink();
+    }
+
+    final (IconData icon, String text, Color color, Color background) =
+        item.forNewEmployee
+            ? (
+                Icons.person_add_alt_1_rounded,
+                'New employee',
+                AppColors.accent,
+                AppColors.accentBg,
+              )
+            : (
+                Icons.report_gmailerrorred_rounded,
+                'Damaged',
+                AppColors.rejected,
+                AppColors.rejectedBg,
+              );
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      decoration: BoxDecoration(
+        color: background,
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 12, color: color),
+          const SizedBox(width: 4),
+          Text(
+            text,
+            style: TextStyle(
+              fontFamily: AppTextStyles.fontFamily,
+              fontSize: 10.5,
+              fontWeight: FontWeight.w700,
+              color: color,
+            ),
+          ),
+        ],
       ),
     );
   }
