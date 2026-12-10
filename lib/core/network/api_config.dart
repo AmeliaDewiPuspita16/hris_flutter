@@ -203,15 +203,18 @@ class ApiConfig {
       '$itemRequest/$lineId/hod-reject';
 
   /// ___________________________INVENTORY > STOCK OPNAME___________________________
-  /// Stock opname Estate Building.
+  /// Stock opname (Inventory > Stock Opname).
   ///
   /// GET = riwayat opname (`status`, `search`, `date_from`, `date_to`,
   /// `page`, `per_page`; `meta` bersebelahan dengan `data`, jadi lewat
   /// [ApiClient.getEnvelope]); POST = buat opname (draft, atau langsung
   /// confirm). `GET/PUT/DELETE {opnameBase}/{id}` = detail, ganti isi draft,
-  /// hapus draft. Semuanya hanya untuk InventoryAdmin / Admin (selain itu 403).
-  static const String opnameBase =
-      '/api/portal/apps/inventory/estate-building/stock-opname';
+  /// hapus draft. Hanya untuk Admin, Inventory Admin, QC, dan Fixed Assets
+  /// Inventory Control (selain itu 403).
+  ///
+  /// Alamat baru sejak API 2026-12-10, sama dengan menu web. Alamat lama
+  /// `/inventory/estate-building/stock-opname` masih jalan tapi deprecated.
+  static const String opnameBase = '/api/portal/apps/inventory/stock-opname';
 
   /// Store aktif beserta sub store (rak) aktifnya:
   /// `data.stores[].subStores[]`, masing-masing `{id, text}`.
@@ -229,6 +232,10 @@ class ApiConfig {
 
   /// POST tanpa body: mengonfirmasi draft dan MENGUBAH STOK.
   static String opnameConfirm(int id) => '$opnameBase/$id/confirm';
+
+  /// PDF opname, dokumen yang sama dengan Export PDF di web (berkas, bukan
+  /// JSON). `?download=1` mengirimnya sebagai lampiran.
+  static String opnamePdf(int id) => '$opnameBase/$id/pdf';
 
   /// __________________________MENU METER READING__________________________
   /// Satu record = satu meter pada satu periode. GET: daftar (`search` maks

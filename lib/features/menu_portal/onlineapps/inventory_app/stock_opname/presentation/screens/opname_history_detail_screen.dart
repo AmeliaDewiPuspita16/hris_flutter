@@ -13,6 +13,7 @@ import '../widgets/opname_detail_header.dart';
 import '../widgets/opname_detail_sections.dart';
 import '../widgets/opname_theme.dart';
 import 'opname_count_screen.dart';
+import 'opname_pdf_screen.dart';
 
 /// Detail of a single opname: document info, a status note, then the counted
 /// items grouped by location. A draft (`can_edit`) can be edited,
@@ -161,6 +162,15 @@ class _OpnameHistoryDetailScreenState extends State<OpnameHistoryDetailScreen> {
     }
   }
 
+  /// PDF yang sama dengan Export PDF di web; draft dibandingkan dengan stok
+  /// saat ini.
+  void _openPdf(OpnameDetail d) {
+    Navigator.push(
+      context,
+      opnameRoute<void>(OpnamePdfScreen(id: d.id, code: d.code)),
+    );
+  }
+
   Widget? _actionBar(OpnameDetail? d) {
     if (d == null || !d.canEdit) return null;
     return OpnameDetailActionBar(
@@ -238,7 +248,7 @@ class _OpnameHistoryDetailScreenState extends State<OpnameHistoryDetailScreen> {
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
         children: [
-          _DetailTopBar(onBack: onBack),
+          _DetailTopBar(onBack: onBack, onPdf: () => _openPdf(d)),
           const SizedBox(height: 10),
           OpnameDetailHeader(detail: d),
           const SizedBox(height: 16),
@@ -336,36 +346,82 @@ class _DetailBackdrop extends StatelessWidget {
   }
 }
 
-/// Tombol kembali bulat di atas gambar latar.
+/// Tombol kembali bulat di atas gambar latar, dan (bila [onPdf] diisi)
+/// tombol "PDF" di kanan.
 class _DetailTopBar extends StatelessWidget {
   final VoidCallback onBack;
+  final VoidCallback? onPdf;
 
-  const _DetailTopBar({required this.onBack});
+  const _DetailTopBar({required this.onBack, this.onPdf});
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      child: Align(
-        alignment: Alignment.centerLeft,
-        child: Material(
-          color: AppColors.card,
-          shape: const CircleBorder(),
-          elevation: 2,
-          shadowColor: Colors.black12,
-          child: InkWell(
-            onTap: onBack,
-            customBorder: const CircleBorder(),
-            child: Tooltip(
-              message: 'Back',
-              child: SizedBox.square(
-                dimension: 44,
-                child: Icon(
-                  Icons.arrow_back_rounded,
-                  size: 22,
-                  color: AppColors.primaryText,
+      child: Row(
+        children: [
+          _backButton(),
+          const Spacer(),
+          if (onPdf != null)
+            Material(
+              color: AppColors.card,
+              shape: const StadiumBorder(),
+              elevation: 2,
+              shadowColor: Colors.black12,
+              child: InkWell(
+                onTap: onPdf,
+                customBorder: const StadiumBorder(),
+                child: Tooltip(
+                  message: 'Export PDF',
+                  child: SizedBox(
+                    height: 44,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.picture_as_pdf_outlined,
+                            size: 20,
+                            color: AppColors.primaryText,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'PDF',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primaryText,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
                 ),
               ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _backButton() {
+    return Material(
+      color: AppColors.card,
+      shape: const CircleBorder(),
+      elevation: 2,
+      shadowColor: Colors.black12,
+      child: InkWell(
+        onTap: onBack,
+        customBorder: const CircleBorder(),
+        child: Tooltip(
+          message: 'Back',
+          child: SizedBox.square(
+            dimension: 44,
+            child: Icon(
+              Icons.arrow_back_rounded,
+              size: 22,
+              color: AppColors.primaryText,
             ),
           ),
         ),

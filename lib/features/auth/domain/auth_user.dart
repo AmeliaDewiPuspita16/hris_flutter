@@ -240,15 +240,28 @@ class AuthUser {
   bool get canAccessEstProjectMonitoring =>
       hasRole('admin') || hasRole('est building');
 
-  /// yang mendapat menu Inventory > Management
+  /// yang mendapat menu Inventory > Management: pengelola barang, ditambah
+  /// siapa pun yang boleh Stock Opname (QC / FAIC hanya melihat kartu itu).
   bool get canAccessInventoryManagement =>
+      canManageInventoryItems || canAccessStockOpname;
+
+  /// yang mendapat kartu My Categories / My Items di Inventory > Management.
+  /// `inventory-superadmin` = "Admin" di modul Inventory web.
+  bool get canManageInventoryItems =>
       hasRole('admin') ||
+      hasRole('inventory-superadmin') ||
       hasRole('inventory-admin') ||
       hasRole('inventory-reviewer');
 
-  /// yang mendapat menu Inventory > Management > Stock Opname
+  /// yang mendapat menu Inventory > Management > Stock Opname: Admin,
+  /// Inventory Admin, QC, Fixed Assets Inventory Control (sama dengan menu
+  /// web, API 2026-12-10).
   bool get canAccessStockOpname =>
-      hasRole('admin') || hasRole('inventory-admin');
+      hasRole('admin') ||
+      hasRole('inventory-superadmin') ||
+      hasRole('inventory-admin') ||
+      hasRole('inventory-qc') ||
+      hasRole('inventory-fa-control');
 
   bool hasRole(String role) {
     final target = role.toLowerCase();

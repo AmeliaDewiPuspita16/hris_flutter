@@ -82,14 +82,17 @@ class InventoryManagementScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Stock Opname hanya untuk role inventoru-admin / admin
-    final canStockOpname = context.select(
-      (AuthBloc bloc) =>
-          bloc.state.session?.user.canAccessStockOpname ?? false
-    );
+    // Stock Opname: Admin / Inventory Admin / QC / FAIC. My Categories dan
+    // My Items: pengelola barang saja (QC / FAIC hanya Stock Opname).
+    final user = context.select((AuthBloc bloc) => bloc.state.session?.user);
+    final canStockOpname = user?.canAccessStockOpname ?? false;
+    final canManageItems = user?.canManageInventoryItems ?? false;
     final options = [
       for (final o in InventoryMenuData.management)
-        if (o.value != InventoryManagement.stockOpname || canStockOpname) o,
+        if (o.value == InventoryManagement.stockOpname
+            ? canStockOpname
+            : canManageItems)
+          o,
     ];
     final topInset = MediaQuery.paddingOf(context).top;
 

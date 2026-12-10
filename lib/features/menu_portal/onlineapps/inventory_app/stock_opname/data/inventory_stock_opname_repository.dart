@@ -1,3 +1,11 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:typed_data';
+
+import 'package:http/http.dart' as http;
+
+import '../../../../../../core/logging/app_logger.dart';
 import '../../../../../../core/network/api_client.dart';
 import '../../../../../../core/network/api_config.dart';
 import '../../../../../../core/network/api_exception.dart';
@@ -7,8 +15,9 @@ import '../domain/opname_record.dart';
 /// Entry point of the stock opname feature: knows the endpoints and data
 /// shapes, nothing about the UI.
 ///
-/// Every endpoint is for InventoryAdmin / Admin only; any other account gets
-/// a 403 whose message is meant to be shown as-is.
+/// Every endpoint is for Admin, Inventory Admin, QC and Fixed Assets
+/// Inventory Control only; any other account gets a 403 whose message is
+/// meant to be shown as-is.
 class InventoryStockOpnameRepository {
   InventoryStockOpnameRepository({required ApiClient apiClient})
       : _apiClient = apiClient;
@@ -173,6 +182,53 @@ class InventoryStockOpnameRepository {
   Future<OpnameDetail> confirm(int id) async {
     final data = await _apiClient.post(ApiConfig.opnameConfirm(id));
     return _detail(data);
+  }
+
+  /// The opname as a PDF (the same document as the web page's Export PDF):
+  /// details, counted items with system stock, count and difference. A draft
+  /// is compared with the current stock of each location.
+  ///
+  /// The endpoint answers with the file itself, not JSON, so it is fetched
+  /// here with the same token as the other requests. Throws [ApiException]
+  /// with the server's `message` when it answers with an error (403 / 404).
+  Future<Uint8List> fetchPdf(int id) async {
+    final uri = Uri.parse('${ApiConfig.baseUrl}${ApiConfig.opnamePdf(id)}');
+    AppLogger.info('GET $uri');
+
+    final http.Response response;
+    try {
+      response = await http.get(uri, headers: {
+        'Accept': 'application/pdf, application/json',
+        if (_apiClient.authorizationHeader case final header?)
+          'Authorization': header,
+      }).timeout(ApiConfig.timeout);
+    } on TimeoutException {
+      throw const ApiException.timeout();
+    } on SocketException {
+      throw const ApiException.network();
+    } on http.ClientException {
+      throw const ApiException.network();
+    }
+
+    AppLogger.info('GET $uri -> ${response.statusCode}');
+    if (response.statusCode == 200) return response.bodyBytes;
+    if (response.statusCode == 401) throw const ApiException.unauthorized();
+
+    String? message;
+    try {
+      final body = jsonDecode(response.body);
+      if (body is Map && body['message'] is String) {
+        message = body['message'] as String;
+      }
+    } on FormatException {
+      // Not JSON: fall back to the generic message below.
+    }
+    throw ApiException.server(message ??
+        switch (response.statusCode) {
+          403 => 'This account does not have access to Stock Opname.',
+          404 => 'This stock opname was not found.',
+          _ => 'Failed to load the PDF. Please try again.',
+        });
   }
 
   /// Deletes a draft with its rows. Confirmed opnames cannot be deleted (422).

@@ -49,7 +49,8 @@ class OnlineAppsScreen extends StatelessWidget {
   /// "Inventory" punya 2 pilihan lewat bottom sheet: Item Request (langsung
   /// ke layar daftar) dan Management (halaman kartu fitur pengelolaan).
     Future<void> _openInventory(BuildContext context) async {
-    // Management hanya untuk Inventory Admin / Reviewer / Admin.
+    // Management: pengelola barang dan siapa pun yang boleh Stock Opname
+    // (lihat `canAccessInventoryManagement`).
     final canManage = context
             .read<AuthBloc>()
             .state
